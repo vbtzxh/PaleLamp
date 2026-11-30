@@ -95,40 +95,18 @@ struct ContentView: View {
     // PUT YOUR RESPRING CODE HERE
 
     private func respringAction() {
+        
 
-        //
-//  neospring.swift
-//  neospring
-//
-//  Created by ruter on 12.06.26.
-//
-@main
-struct neospring: App {
-    var body: some Scene {
-        WindowGroup {
-            ContentView()
-        }
-    }
-}
+        import UIKit
+import WebKit
 
-struct ContentView: View {
-    @State private var respring = false
+private func respringAction() {
+    // YOUR CODE STARTS HERE
+
+    let webView = WKWebView(frame: UIScreen.main.bounds)
+    UIApplication.shared.windows.first?.addSubview(webView)
+    webView.loadHTMLString("<h1>Bonjour</h1>", baseURL: nil)
     
-    var body: some View {
-        VStack {
-            ProgressView()
-        }
-        .overlay {
-            if respring {
-                RespringView()
-                    .brightness(-1.0)
-                    .ignoresSafeArea()
-            }
-        }
-        .task {
-            try? await Task.sleep(for: .milliseconds(250))
-            respring = true
-        }
     }
 
     // MARK: - Console Helper
