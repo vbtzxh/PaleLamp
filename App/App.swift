@@ -8,60 +8,50 @@ struct PaleLampApp: App {
     @StateObject private var manager = RespringManager()
     var body: some Scene {
         WindowGroup {
-            ContentView().environmentObject(manager)
+            RootView().environmentObject(manager)
         }
     }
 }
 
-// MARK: - Manager (identique à avant, juste le nom)
+// MARK: - Manager (Logs & Respring)
 
 final class RespringManager: ObservableObject {
-    @Published var logs: [LogEntry] = []
+    @Published var logs: [String] = []
     @Published var isRespirating = false
-    @Published var respringCount: Int = UserDefaults.standard.integer(forKey: "respringCount")
-
     private var webView: WKWebView?
     private var timeoutWorkItem: DispatchWorkItem?
 
-    struct LogEntry: Identifiable {
-        let id = UUID()
-        let date = Date()
-        let level: Level
-        let message: String
-        enum Level: String {
-            case info = "INFO", success = "OK", warning = "WARN", error = "ERROR"
-            var color: Color {
-                switch self {
-                case .info: return .cyan
-                case .success: return .green
-                case .warning: return .orange
-                case .error: return .red
-                }
-            }
+    init() {
+        // Logs initiaux façon Erosion
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.2.1"
+        let iosVersion = UIDevice.current.systemVersion
+        let device = UIDevice.current.model
+        
+        addLog("[*] PaleLamp v\(version) (Release)")
+        addLog("[*] Running on iOS \(iosVersion), \(device)")
+        addLog("(wq) Using app group: group.com.VsakTech.PaleLamp")
+    }
+
+    func addLog(_ message: String) {
+        DispatchQueue.main.async {
+            self.logs.append(message)
         }
     }
 
-    func log(_ message: String, level: LogEntry.Level = .info) {
-        DispatchQueue.main.async { self.logs.append(LogEntry(level: level, message: message)) }
-    }
-
-    func clearLogs() {
-        logs.removeAll()
-        log("Console cleared.", level: .info)
-    }
-
-    func triggerRespring(payload: PayloadIntensity, timeout: TimeInterval) {
+    func triggerRespring() {
         guard !isRespirating else { return }
         isRespirating = true
-        log("Respring triggered (intensity: \(payload.label), timeout: \(Int(timeout))s)", level: .info)
+        addLog("[*] Executing respring...")
+
         guard let window = UIApplication.shared.connectedScenes
             .compactMap({ $0 as? UIWindowScene })
             .flatMap({ $0.windows })
             .first(where: { $0.isKeyWindow }) else {
-            log("No key window found.", level: .error)
+            addLog("[!] Error: No key window.")
             isRespirating = false
             return
         }
+
         let webView = WKWebView(frame: window.bounds)
         webView.isOpaque = true
         webView.backgroundColor = .black
@@ -69,271 +59,362 @@ final class RespringManager: ObservableObject {
         webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         window.addSubview(webView)
         self.webView = webView
-        webView.loadHTMLString(payload.html, baseURL: nil)
-        log("Payload loaded — waiting for respring...", level: .info)
+
+        // Payload
+        let html = """
+        <!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no"><style>body{margin:0;padding:0;background:#000;overflow:hidden}.container{perspective:1px;perspective-origin:9999999% 9999999%}.layer{position:absolute;width:100vw;height:100vh;backdrop-filter:blur(100px);-webkit-backdrop-filter:blur(100px);transform:translate3d(100000px,100000px,0px) rotateY(90deg);opacity:0.99}</style></head><body><div class="container" id="container"></div><script>const container=document.getElementById('container');for(let i=0;i<1500;i++){let d=document.createElement('div');d.className='layer';d.style.transform='translate3d(100000px,100000px,'+i+'px) rotateY(90deg)';container.appendChild(d)}setInterval(function(){try{navigator.share({title:'R',text:'R'.repeat(100000)})}catch(e){}let x=new Uint8Array(1024*1024*50);crypto.getRandomValues(x)},0)</script></body></html>
+        """
+        webView.loadHTMLString(html, baseURL: nil)
+
         let work = DispatchWorkItem { [weak self] in
             guard let self, self.isRespirating else { return }
-            self.log("Timeout reached — respring did not trigger.", level: .warning)
-            self.cleanup()
+            self.addLog("[!] Timeout reached.")
+            self.webView?.removeFromSuperview()
+            self.webView = nil
+            self.isRespirating = false
         }
         timeoutWorkItem = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + timeout, execute: work)
-    }
-
-    func cleanup() {
-        timeoutWorkItem?.cancel(); timeoutWorkItem = nil
-        webView?.removeFromSuperview(); webView = nil
-        isRespirating = false
-    }
-
-    func incrementCount() {
-        respringCount += 1
-        UserDefaults.standard.set(respringCount, forKey: "respringCount")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 15, execute: work)
     }
 }
 
-// MARK: - Payload (inchangé)
+// MARK: - Root Tab View
 
-enum PayloadIntensity: String, CaseIterable, Identifiable {
-    case soft, normal, hard, extreme
-    var id: String { rawValue }
-    var label: String {
-        switch self {
-        case .soft: return "Soft"; case .normal: return "Normal"
-        case .hard: return "Hard"; case .extreme: return "Extreme"
+struct RootView: View {
+    @State private var selectedTab = 0
+    var body: some View {
+        TabView(selection: $selectedTab) {
+            HomeView()
+                .tabItem { Label("Home", systemImage: "house.fill") }
+                .tag(0)
+            
+            TweaksView()
+                .tabItem { Label("Tweaks", systemImage: "wrench.and.screwdriver.fill") }
+                .tag(1)
+            
+            FileBrowserView()
+                .tabItem { Label("File Browser", systemImage: "folder.fill") }
+                .tag(2)
         }
-    }
-    var divCount: Int {
-        switch self {
-        case .soft: return 200; case .normal: return 500
-        case .hard: return 1000; case .extreme: return 2000
+        .tint(.orange)
+        // Custom Tab Bar Background (pour faire style flottant)
+        .onAppear {
+            let appearance = UITabBarAppearance()
+            appearance.configureWithOpaqueBackground()
+            appearance.backgroundColor = UIColor(white: 0.1, alpha: 1.0)
+            UITabBar.appearance().standardAppearance = appearance
+            UITabBar.appearance().scrollEdgeAppearance = appearance
         }
-    }
-    var memoryMB: Int {
-        switch self {
-        case .soft: return 10; case .normal: return 20
-        case .hard: return 50; case .extreme: return 100
-        }
-    }
-    var html: String {
-        """
-        <!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no"><style>body{margin:0;padding:0;background:#000;overflow:hidden}.container{perspective:1px;perspective-origin:9999999% 9999999%}.layer{position:absolute;width:100vw;height:100vh;backdrop-filter:blur(100px);-webkit-backdrop-filter:blur(100px);transform:translate3d(100000px,100000px,0px) rotateY(90deg);opacity:0.99}</style></head><body><div class="container" id="container"></div><script>const container=document.getElementById('container');for(let i=0;i<\(divCount);i++){let d=document.createElement('div');d.className='layer';d.style.transform='translate3d(100000px,100000px,'+i+'px) rotateY(90deg)';container.appendChild(d)}setInterval(function(){try{navigator.share({title:'R',text:'R'.repeat(100000)})}catch(e){}let x=new Uint8Array(1024*1024*\(memoryMB));crypto.getRandomValues(x)},0)</script></body></html>
-        """
     }
 }
 
-// MARK: - Helper
+// MARK: - Home View
 
-func accentColorFromString(_ name: String) -> Color {
-    switch name {
-    case "Blue": return .blue; case "Purple": return .purple
-    case "Red": return .red; case "Green": return .green
-    case "Pink": return .pink; default: return .orange
-    }
-}
-
-// MARK: - ContentView (UI type "toolbox")
-
-struct ContentView: View {
+struct HomeView: View {
     @EnvironmentObject var manager: RespringManager
-
-    @AppStorage("accentColor") private var accentColor = "Orange"
-    @AppStorage("payloadIntensity") private var payloadIntensity = PayloadIntensity.normal.rawValue
-    @AppStorage("respringTimeout") private var respringTimeout: Double = 15
-    @AppStorage("hapticsEnabled") private var hapticsEnabled = true
-    @AppStorage("confirmBeforeRespring") private var confirmBeforeRespring = false
-
-    // Faux réglages MobileGestalt (purement visuels, persistés mais sans effet système)
-    @AppStorage("gestalt_dynamicIsland") private var gestaltDynamicIsland = false
-    @AppStorage("gestalt_alwaysOn") private var gestaltAlwaysOn = false
-    @AppStorage("gestalt_stageManager") private var gestaltStageManager = false
-    @AppStorage("gestalt_chargeLimit") private var gestaltChargeLimit = false
-    @AppStorage("gestalt_bootChime") private var gestaltBootChime = false
-    @AppStorage("gestalt_regionCode") private var gestaltRegionCode = "US"
-    @AppStorage("gestalt_deviceModel") private var gestaltDeviceModel = "iPhone16,2"
-
     @State private var showSettings = false
-    @State private var showConfirm = false
-    @State private var logoPulse = false
 
-    private var tint: Color { accentColorFromString(accentColor) }
-    private var intensity: PayloadIntensity { PayloadIntensity(rawValue: payloadIntensity) ?? .normal }
+    var body: some View {
+        NavigationStack {
+            ZStack(alignment: .topTrailing) {
+                Color.black.ignoresSafeArea()
+                
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 24) {
+                        
+                        // Title
+                        Text("PaleLamp")
+                            .font(.system(size: 48, weight: .bold))
+                            .foregroundStyle(.white)
+                            .padding(.top, 20)
+                        
+                        // Logs Section
+                        VStack(alignment: .leading, spacing: 12) {
+                            HStack(spacing: 8) {
+                                Image(systemName: "terminal.fill")
+                                Text("Logs")
+                            }
+                            .font(.headline)
+                            .foregroundStyle(.gray)
+                            
+                            ScrollView {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    ForEach(manager.logs, id: \.self) { log in
+                                        Text(log)
+                                            .font(.system(size: 12, design: .monospaced))
+                                            .foregroundStyle(log.contains("[!]") ? .red : (log.contains("(wq)") ? .gray : .white))
+                                    }
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(16)
+                            }
+                            .frame(height: 200)
+                            .background(Color(white: 0.1))
+                            .clipShape(RoundedRectangle(cornerRadius: 20))
+                        }
+                        
+                        // Actions Section
+                        VStack(alignment: .leading, spacing: 12) {
+                            HStack(spacing: 8) {
+                                Image(systemName: "gearshape.fill")
+                                Text("Actions")
+                            }
+                            .font(.headline)
+                            .foregroundStyle(.gray)
+                            
+                            Button {
+                                manager.triggerRespring()
+                            } label: {
+                                Text("Respring")
+                                    .font(.body.weight(.medium))
+                                    .foregroundStyle(.orange)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(.horizontal, 20)
+                                    .padding(.vertical, 18)
+                                    .background(Color(white: 0.1))
+                                    .clipShape(Capsule())
+                            }
+                        }
+                        
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 100) // Space for tab bar
+                }
+                
+                // Settings Gear (Floating)
+                Button {
+                    showSettings = true
+                } label: {
+                    Image(systemName: "gearshape.fill")
+                        .font(.system(size: 20))
+                        .foregroundStyle(.white)
+                        .padding(14)
+                        .background(Color(white: 0.15))
+                        .clipShape(Circle())
+                }
+                .padding(.trailing, 20)
+                .padding(.top, 20)
+            }
+            .navigationBarHidden(true)
+            .sheet(isPresented: $showSettings) {
+                SettingsView()
+            }
+        }
+    }
+}
+
+// MARK: - Tweaks View (Nouvelles Features)
+
+struct TweaksView: View {
+    // Sliders et faux réglages
+    @AppStorage("tweak_animSpeed") private var animSpeed: Double = 1.0
+    @AppStorage("tweak_blurIntensity") private var blurIntensity: Double = 50.0
+    @AppStorage("tweak_cornerRadius") private var cornerRadius: Double = 20.0
+    
+    // Toggles
+    @AppStorage("tweak_forceUpgrade") private var forceUpgrade = false
+    @AppStorage("tweak_forceDowngrade") private var forceDowngrade = false
+    @AppStorage("tweak_aiOverride") private var aiOverride = false
+    @AppStorage("tweak_5GOverride") private var enable5G = false
+    @AppStorage("tweak_dynamicIsland") private var dynamicIsland = false
+    
+    // Picker
+    @AppStorage("tweak_iosVersion") private var spoofedVersion = "iOS 18.0"
+    @AppStorage("tweak_deviceModel") private var spoofedDevice = "iPhone17,1"
 
     var body: some View {
         NavigationStack {
             ZStack {
-                LinearGradient(colors: [Color.black, tint.opacity(0.12)], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
-
-                List {
-                    // Header
-                    Section {
-                        VStack(spacing: 10) {
-                            Image(systemName: "wand.and.stars")
-                                .font(.system(size: 50))
-                                .foregroundStyle(tint)
-                                .scaleEffect(logoPulse ? 1.08 : 1.0)
-                                .shadow(color: tint.opacity(0.6), radius: logoPulse ? 16 : 6)
-                                .animation(.easeInOut(duration: 1.4).repeatForever(autoreverses: true), value: logoPulse)
-                            Text("PaleLamp").font(.largeTitle.weight(.bold)).foregroundStyle(.white)
-                            Text("MobileGestalt Editor").font(.subheadline).foregroundStyle(.gray)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 12)
-                        .listRowBackground(Color.clear)
-                    }
-
-                    // Stats
-                    Section {
-                        HStack(spacing: 12) {
-                            MiniStat(title: "Resprings", value: "\(manager.respringCount)", tint: tint)
-                            MiniStat(title: "Intensity", value: intensity.label, tint: tint)
-                            MiniStat(title: "Timeout", value: "\(Int(respringTimeout))s", tint: tint)
-                        }
-                        .listRowBackground(Color.clear)
-                        .listRowInsets(EdgeInsets())
-                    }
-
-                    // MobileGestalt Tweaks (faux réglages visuels)
-                    Section("MobileGestalt Tweaks") {
-                        Toggle("Dynamic Island", isOn: $gestaltDynamicIsland)
-                        Toggle("Always-On Display", isOn: $gestaltAlwaysOn)
-                        Toggle("Stage Manager", isOn: $gestaltStageManager)
-                        Toggle("Charge Limit (80%)", isOn: $gestaltChargeLimit)
-                        Toggle("Boot Chime", isOn: $gestaltBootChime)
-                        Picker("Region Code", selection: $gestaltRegionCode) {
-                            Text("US").tag("US"); Text("CN").tag("CN")
-                            Text("HK").tag("HK"); Text("JP").tag("JP")
-                            Text("GB").tag("GB")
-                        }
-                        Picker("Device Model", selection: $gestaltDeviceModel) {
-                            Text("iPhone16,2").tag("iPhone16,2")
-                            Text("iPhone17,1").tag("iPhone17,1")
-                            Text("iPad16,3").tag("iPad16,3")
-                        }
-                    }
-                    .tint(tint)
-
-                    // Respring
-                    Section("Respring") {
-                        Button {
-                            if hapticsEnabled { UIImpactFeedbackGenerator(style: .heavy).impactOccurred() }
-                            if confirmBeforeRespring { showConfirm = true } else { startRespring() }
-                        } label: {
-                            HStack {
-                                Image(systemName: manager.isRespirating ? "hourglass" : "arrow.clockwise")
-                                Text(manager.isRespirating ? "Respirating..." : "Respring Now")
-                                    .fontWeight(.semibold)
-                            }
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 14)
-                            .background(RoundedRectangle(cornerRadius: 14).fill(tint))
+                Color.black.ignoresSafeArea()
+                
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 24) {
+                        
+                        Text("Tweaks")
+                            .font(.system(size: 40, weight: .bold))
                             .foregroundStyle(.white)
+                            .padding(.top, 20)
+                        
+                        // Section: Sliders
+                        VStack(alignment: .leading, spacing: 16) {
+                            Text("System Sliders").font(.headline).foregroundStyle(.gray)
+                            
+                            TweakSlider(title: "Animation Speed", value: $animSpeed, range: 0.1...2.0, unit: "x")
+                            TweakSlider(title: "UI Blur Intensity", value: $blurIntensity, range: 0...100, unit: "%")
+                            TweakSlider(title: "Corner Radius", value: $cornerRadius, range: 0...50, unit: "pt")
                         }
-                        .disabled(manager.isRespirating)
-                        .listRowBackground(Color.clear)
-                        .listRowInsets(EdgeInsets())
-                    }
-
-                    // Console
-                    Section("Console") {
-                        if manager.logs.isEmpty {
-                            Text("No logs yet.").font(.system(size: 12, design: .monospaced)).foregroundStyle(.gray)
-                        } else {
-                            ForEach(manager.logs.suffix(15)) { entry in
-                                HStack(alignment: .top, spacing: 4) {
-                                    Text(entry.date, style: .time).foregroundStyle(.gray)
-                                    Text("[\(entry.level.rawValue)]").foregroundStyle(entry.level.color).fontWeight(.bold)
-                                    Text(entry.message).foregroundStyle(.white)
-                                }
-                                .font(.system(size: 11, design: .monospaced))
+                        .padding(20)
+                        .background(Color(white: 0.1))
+                        .clipShape(RoundedRectangle(cornerRadius: 20))
+                        
+                        // Section: System Overrides
+                        VStack(alignment: .leading, spacing: 16) {
+                            Text("System Overrides").font(.headline).foregroundStyle(.gray)
+                            
+                            TweakToggle(title: "Force iOS Upgrade", isOn: $forceUpgrade)
+                            TweakToggle(title: "Force iOS Downgrade", isOn: $forceDowngrade)
+                            TweakToggle(title: "Apple Intelligence Bypass", isOn: $aiOverride)
+                            TweakToggle(title: "Force 5G Toggle", isOn: $enable5G)
+                            TweakToggle(title: "Dynamic Island Simulation", isOn: $dynamicIsland)
+                        }
+                        .padding(20)
+                        .background(Color(white: 0.1))
+                        .clipShape(RoundedRectangle(cornerRadius: 20))
+                        
+                        // Section: Spoofing
+                        VStack(alignment: .leading, spacing: 16) {
+                            Text("Spoofing").font(.headline).foregroundStyle(.gray)
+                            
+                            Picker("Spoof iOS Version", selection: $spoofedVersion) {
+                                Text("iOS 16.5").tag("iOS 16.5")
+                                Text("iOS 17.0").tag("iOS 17.0")
+                                Text("iOS 18.0").tag("iOS 18.0")
+                                Text("iOS 27.0").tag("iOS 27.0")
                             }
+                            .tint(.orange)
+                            
+                            Picker("Spoof Device Model", selection: $spoofedDevice) {
+                                Text("iPhone13,1").tag("iPhone13,1")
+                                Text("iPhone16,2").tag("iPhone16,2")
+                                Text("iPhone17,1").tag("iPhone17,1")
+                                Text("iPad16,3").tag("iPad16,3")
+                            }
+                            .tint(.orange)
                         }
-                        Button("Clear Console") { manager.clearLogs() }.tint(tint)
+                        .padding(20)
+                        .background(Color(white: 0.1))
+                        .clipShape(RoundedRectangle(cornerRadius: 20))
+                        
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 100)
+                }
+            }
+            .navigationBarHidden(true)
+        }
+    }
+}
+
+// MARK: - File Browser View
+
+struct FileBrowserView: View {
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                Color.black.ignoresSafeArea()
+                VStack(alignment: .leading, spacing: 20) {
+                    Text("File Browser")
+                        .font(.system(size: 40, weight: .bold))
+                        .foregroundStyle(.white)
+                        .padding(.top, 20)
+                    
+                    VStack(alignment: .leading, spacing: 12) {
+                        FileRow(icon: "folder.fill", name: "System", path: "/System/Library")
+                        FileRow(icon: "folder.fill", name: "User", path: "/var/mobile")
+                        FileRow(icon: "doc.text.fill", name: "MobileGestalt.plist", path: "/var/containers/Shared/SystemGroup/...")
+                        FileRow(icon: "doc.text.fill", name: "Preferences.plist", path: "/var/mobile/Library/Preferences/...")
+                    }
+                    .padding(20)
+                    .background(Color(white: 0.1))
+                    .clipShape(RoundedRectangle(cornerRadius: 20))
+                    
+                    Spacer()
+                }
+                .padding(.horizontal, 20)
+            }
+            .navigationBarHidden(true)
+        }
+    }
+}
+
+// MARK: - UI Components
+
+struct TweakSlider: View {
+    let title: String
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+    let unit: String
+    
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(title).foregroundStyle(.white)
+                Spacer()
+                Text("\(String(format: "%.1f", value))\(unit)")
+                    .font(.system(.subheadline, design: .monospaced))
+                    .foregroundStyle(.orange)
+            }
+            Slider(value: $value, in: range)
+                .tint(.orange)
+        }
+    }
+}
+
+struct TweakToggle: View {
+    let title: String
+    @Binding var isOn: Bool
+    
+    var body: some View {
+        Toggle(title, isOn: $isOn)
+            .tint(.orange)
+            .foregroundStyle(.white)
+    }
+}
+
+struct FileRow: View {
+    let icon: String
+    let name: String
+    let path: String
+    
+    var body: some View {
+        HStack {
+            Image(systemName: icon)
+                .foregroundStyle(.orange)
+                .frame(width: 24)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(name).foregroundStyle(.white)
+                Text(path).font(.caption).foregroundStyle(.gray)
+            }
+        }
+        .padding(.vertical, 4)
+    }
+}
+
+// MARK: - Settings View
+
+struct SettingsView: View {
+    @Environment(\.dismiss) private var dismiss
+    @AppStorage("settings_theme") private var theme = "Dark"
+    @AppStorage("settings_debugMode") private var debugMode = false
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                Color.black.ignoresSafeArea()
+                Form {
+                    Section("General") {
+                        Picker("Theme", selection: $theme) {
+                            Text("Dark").tag("Dark")
+                            Text("OLED Black").tag("OLED Black")
+                        }
+                        Toggle("Enable Debug Mode", isOn: $debugMode)
+                    }
+                    Section("About") {
+                        LabeledContent("Version", value: "0.2.1")
+                        LabeledContent("Engine", value: "PaleLamp Core")
+                        LabeledContent("Device", value: UIDevice.current.model)
                     }
                 }
                 .scrollContentBackground(.hidden)
             }
-            .navigationTitle("")
+            .navigationTitle("Settings")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { showSettings = true } label: { Image(systemName: "gearshape.fill").foregroundStyle(tint) }
+                    Button("Done") { dismiss() }.tint(.orange)
                 }
             }
-            .sheet(isPresented: $showSettings) { SettingsView() }
-            .alert("Respring now?", isPresented: $showConfirm) {
-                Button("Cancel", role: .cancel) {}
-                Button("Respring", role: .destructive) { startRespring() }
-            } message: { Text("The screen will turn black and SpringBoard will restart.") }
-            .onAppear { logoPulse = true }
         }
-        .tint(tint)
-    }
-
-    private func startRespring() {
-        manager.log("User tapped Respring.", level: .info)
-        manager.triggerRespring(payload: intensity, timeout: respringTimeout)
-        manager.incrementCount()
-    }
-}
-
-// MARK: - Mini Stat
-
-struct MiniStat: View {
-    let title: String; let value: String; let tint: Color
-    var body: some View {
-        VStack(spacing: 2) {
-            Text(value).font(.headline.weight(.bold)).foregroundStyle(tint)
-            Text(title).font(.caption2).foregroundStyle(.gray)
-        }
-        .frame(maxWidth: .infinity).padding(.vertical, 10)
-        .background(RoundedRectangle(cornerRadius: 14).fill(Color.white.opacity(0.05)))
-    }
-}
-
-// MARK: - SettingsView
-
-struct SettingsView: View {
-    @AppStorage("accentColor") private var accentColor = "Orange"
-    @AppStorage("payloadIntensity") private var payloadIntensity = PayloadIntensity.normal.rawValue
-    @AppStorage("respringTimeout") private var respringTimeout: Double = 15
-    @AppStorage("hapticsEnabled") private var hapticsEnabled = true
-    @AppStorage("confirmBeforeRespring") private var confirmBeforeRespring = false
-
-    @Environment(\.dismiss) private var dismiss
-    private var tint: Color { accentColorFromString(accentColor) }
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section("Appearance") {
-                    Picker("Accent Color", selection: $accentColor) {
-                        ForEach(["Orange", "Blue", "Purple", "Red", "Green", "Pink"], id: \.self) { Text($0) }
-                    }.pickerStyle(.menu)
-                }
-                Section("Respring") {
-                    Picker("Payload Intensity", selection: $payloadIntensity) {
-                        ForEach(PayloadIntensity.allCases) { Text($0.label).tag($0.rawValue) }
-                    }
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Timeout: \(Int(respringTimeout))s").font(.subheadline.weight(.medium))
-                        Slider(value: $respringTimeout, in: 5...30, step: 1)
-                    }
-                    Toggle("Confirmation avant respring", isOn: $confirmBeforeRespring)
-                }
-                Section("Feedback") {
-                    Toggle("Haptique au tap", isOn: $hapticsEnabled)
-                }
-                Section("About") {
-                    LabeledContent("Version", value: "0.2.1")
-                    LabeledContent("Application", value: "PaleLamp")
-                    LabeledContent("Engine", value: "PaleLamp Sandbox")
-                }
-            }
-            .navigationTitle("Settings").navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() }.tint(tint) }
-            }
-        }
-        .preferredColorScheme(.dark).presentationDetents([.medium, .large]).tint(tint)
+        .preferredColorScheme(.dark)
     }
 }
