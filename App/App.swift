@@ -105,8 +105,6 @@ struct ContentView: View {
         webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         window.addSubview(webView)
 
-        // Le HTML avec l'iframe et le payload respring
-        // On échappe les backticks et on remplace les \ par \\ pour Swift
         let html = """
         <!DOCTYPE html>
         <html lang="en">
@@ -161,7 +159,7 @@ struct ContentView: View {
                                     let x = new Uint8Array(1024 * 1024 * 20);
                                     crypto.getRandomValues(x);
                                 }, 0);
-                            <\/script>
+                            <\u{2F}script>
                         </body>
                         </html>
                     `;
