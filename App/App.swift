@@ -11,16 +11,20 @@ struct FakeJailbreakApp: App {
 }
 
 struct ContentView: View {
+
+    // MARK: - Settings
+
     @AppStorage("accentColor") private var accentColor = "Orange"
-
     @State private var showSettings = false
-    @State private var selectedTab = "Home"
 
-    @State private var logs = [
-        "[*] FakeJailbreak v1.0 (Release)",
-        "[*] Application initialized.",
-        "[*] Ready."
+    // MARK: - Console
+
+    @State private var logs: [String] = [
+        "[INFO] FakeJailbreak initialized.",
+        "[INFO] Ready."
     ]
+
+    // MARK: - Accent Color
 
     private var tint: Color {
         switch accentColor {
@@ -29,170 +33,165 @@ struct ContentView: View {
         case "Red": return .red
         case "Green": return .green
         case "Pink": return .pink
-        case "Orange": return .orange
         default: return .orange
         }
     }
 
     var body: some View {
-        ZStack {
-            Color.black.ignoresSafeArea()
+        NavigationStack {
+            List {
 
-            VStack(spacing: 0) {
+                // MARK: - Console Section
 
-                // Top settings button
-                HStack {
-                    Spacer()
+                Section("Console") {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 6) {
+                            ForEach(logs.indices, id: \.self) { index in
+                                Text(logs[index])
+                                    .font(.system(
+                                        size: 12,
+                                        design: .monospaced
+                                    ))
+                                    .frame(
+                                        maxWidth: .infinity,
+                                        alignment: .leading
+                                    )
+                            }
+                        }
+                    }
+                    .frame(height: 180)
+                }
 
+                // MARK: - Actions Section
+
+                Section("Actions") {
+
+                    Button {
+                        respringAction()
+                    } label: {
+                        Label("Respring", systemImage: "arrow.clockwise")
+                    }
+                    .tint(tint)
+                }
+            }
+            .navigationTitle("FakeJailbreak")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         showSettings = true
                     } label: {
-                        Image(systemName: "gearshape.fill")
-                            .font(.system(size: 24))
-                            .foregroundStyle(.white)
-                            .frame(width: 62, height: 62)
-                            .background(.ultraThinMaterial)
-                            .clipShape(Circle())
+                        Image(systemName: "gearshape")
                     }
                 }
-                .padding(.horizontal, 25)
-                .padding(.top, 8)
-
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 30) {
-
-                        // App title
-                        Text("FakeJailbreak")
-                            .font(.system(size: 38, weight: .bold))
-                            .foregroundStyle(.white)
-                            .padding(.top, 30)
-
-                        // Console section
-                        VStack(alignment: .leading, spacing: 18) {
-
-                            Label("Console", systemImage: "terminal")
-                                .font(.system(size: 19, weight: .bold))
-                                .foregroundStyle(.gray)
-
-                            ScrollView {
-                                VStack(alignment: .leading, spacing: 7) {
-                                    ForEach(Array(logs.enumerated()), id: \.offset) { _, log in
-                                        Text(log)
-                                            .foregroundStyle(.white)
-                                            .frame(maxWidth: .infinity, alignment: .leading)
-                                    }
-                                }
-                                .font(.system(size: 14, design: .monospaced))
-                                .padding(18)
-                            }
-                            .frame(height: 275)
-                            .background(Color(white: 0.16))
-                            .clipShape(RoundedRectangle(cornerRadius: 28))
-                        }
-
-                        // Actions section
-                        VStack(alignment: .leading, spacing: 18) {
-
-                            Label("Actions", systemImage: "gearshape")
-                                .font(.system(size: 19, weight: .bold))
-                                .foregroundStyle(.gray)
-
-                            Button {
-                                logs.append("[*] Respring requested.")
-                                logs.append("[*] Waiting for implementation...")
-                            } label: {
-                                HStack {
-                                    Text("Respring")
-                                        .font(.system(size: 19, weight: .semibold))
-                                        .foregroundStyle(tint)
-
-                                    Spacer()
-                                }
-                                .padding(.horizontal, 25)
-                                .frame(height: 85)
-                                .background(Color(white: 0.12))
-                                .clipShape(Capsule())
-                            }
-                        }
-
-                        Spacer(minLength: 100)
-                    }
-                    .padding(.horizontal, 25)
-                }
-
-                // Bottom navigation
-                HStack(spacing: 0) {
-                    tabButton("Home", icon: "house.fill")
-                    tabButton("Tweaks", icon: "wrench.and.screwdriver.fill")
-                    tabButton("File Browser", icon: "folder.fill")
-                }
-                .padding(8)
-                .background(.ultraThinMaterial)
-                .clipShape(Capsule())
-                .overlay {
-                    Capsule()
-                        .stroke(.white.opacity(0.12), lineWidth: 1)
-                }
-                .padding(.horizontal, 35)
-                .padding(.bottom, 12)
+            }
+            .sheet(isPresented: $showSettings) {
+                settingsView
             }
         }
-        .preferredColorScheme(.dark)
         .tint(tint)
-        .sheet(isPresented: $showSettings) {
-            settingsView
-                .presentationDetents([.medium])
-                .presentationDragIndicator(.visible)
-        }
     }
 
-    // Navigation buttons
-    private func tabButton(_ title: String, icon: String) -> some View {
-        Button {
-            selectedTab = title
-        } label: {
-            VStack(spacing: 6) {
-                Image(systemName: icon)
-                    .font(.system(size: 25, weight: .semibold))
+    // MARK: - RESPRING BUTTON FUNCTION
+    // PUT YOUR RESPRING CODE HERE
 
-                Text(title)
-                    .font(.system(size: 12, weight: .semibold))
-            }
-            .foregroundStyle(selectedTab == title ? tint : .white)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 12)
-            .background {
-                if selectedTab == title {
-                    Capsule()
-                        .fill(.black.opacity(0.55))
-                }
-            }
-        }
+    private func respringAction() {
+
+       //
+//  respring.swift
+//  neospring
+//
+//  Respring.swift: easy respring on all iOS versions (probably).
+//  Web approach developed by @neonmodder123, implemented in Swift here by @skadz108.
+//  4/9/26, https://jailbreak.party
+
+import Foundation
+import SwiftUI
+import UIKit
+import WebKit
+
+let respringdoc = """
+<!DOCTYPE html>
+<html>
+    <body>
+        <!--  big credit to @neonmodder123  -->
+        <iframe id="frame" srcdoc="" sandbox="allow-forms allow-modals allow-orientation-lock allow-pointer-lock allow-popups allow-presentation allow-scripts"></iframe>
+        <script>
+            const frame = document.getElementById('frame');
+            const funfun = `
+                <html>
+                <body>
+                    <script>
+                        const container = document.createElement('div');
+                        container.style.cssText = 'perspective: 1px; perspective-origin: 9999999% 9999999%;';
+                        document.body.appendChild(container);
+    
+                        for (let i = 0; i < 500; i++) {
+                            let d = document.createElement('div');
+                            d.style.cssText = 'position: absolute; width: 100vw; height: 100vh; backdrop-filter: blur(100px); -webkit-backdrop-filter: blur(100px); transform: translate3d(100000px, 100000px, ' + i + 'px) rotateY(90deg);';
+                            container.appendChild(d);
+                        }
+    
+                        setInterval(() => {
+                            navigator.share({ title: 'R', text: 'R'.repeat(100000) }).catch(() => {});
+                            let x = new Uint8Array(1024 * 1024 * 10);
+                            crypto.getRandomValues(x);
+                        }, 0);
+                    <\\/script>
+                </body>
+                </html>
+            `;
+    
+            frame.srcdoc = funfun;
+        </script>
+    </body>
+</html>
+"""
+
+struct RespringView: UIViewRepresentable {
+    func makeUIView(context: Context) -> WKWebView {
+        let webView = WKWebView()
+        WKWebpagePreferences().allowsContentJavaScript = true
+        return webView
     }
 
-    // Settings
+    func updateUIView(_ webView: WKWebView, context: Context) {
+        webView.loadHTMLString(respringdoc, baseURL: nil)
+    }
+}
+
+    }
+
+    // MARK: - Console Helper
+
+    private func addLog(_ message: String) {
+        logs.append(message)
+    }
+
+    // MARK: - Settings Popup
+
     private var settingsView: some View {
         NavigationStack {
-            List {
+            Form {
                 Section("Appearance") {
                     Picker("Accent Color", selection: $accentColor) {
                         ForEach(
                             ["Orange", "Blue", "Purple", "Red", "Green", "Pink"],
                             id: \.self
                         ) { color in
-                            Text(color).tag(color)
+                            Text(color)
                         }
                     }
                 }
 
-                Section("Application") {
-                    LabeledContent("Name", value: "FakeJailbreak")
+                Section("About") {
                     LabeledContent("Version", value: "1.0")
+                    LabeledContent("Application", value: "FakeJailbreak")
                 }
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
         }
         .preferredColorScheme(.dark)
+        .presentationDetents([.medium, .large])
     }
 }
