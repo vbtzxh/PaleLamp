@@ -1,5 +1,6 @@
-
 import SwiftUI
+import UIKit
+import WebKit
 
 @main
 struct FakeJailbreakApp: App {
@@ -48,14 +49,8 @@ struct ContentView: View {
                         VStack(alignment: .leading, spacing: 6) {
                             ForEach(logs.indices, id: \.self) { index in
                                 Text(logs[index])
-                                    .font(.system(
-                                        size: 12,
-                                        design: .monospaced
-                                    ))
-                                    .frame(
-                                        maxWidth: .infinity,
-                                        alignment: .leading
-                                    )
+                                    .font(.system(size: 12, design: .monospaced))
+                                    .frame(maxWidth: .infinity, alignment: .leading)
                             }
                         }
                     }
@@ -65,7 +60,6 @@ struct ContentView: View {
                 // MARK: - Actions Section
 
                 Section("Actions") {
-
                     Button {
                         respringAction()
                     } label: {
@@ -92,21 +86,24 @@ struct ContentView: View {
     }
 
     // MARK: - RESPRING BUTTON FUNCTION
-    // PUT YOUR RESPRING CODE HERE
 
     private func respringAction() {
-        
+        addLog("[INFO] Respring triggered.")
 
-        import UIKit
-import WebKit
+        guard let window = UIApplication.shared.connectedScenes
+            .compactMap({ $0 as? UIWindowScene })
+            .flatMap({ $0.windows })
+            .first(where: { $0.isKeyWindow }) else {
+            addLog("[ERROR] No key window found.")
+            return
+        }
 
-private func respringAction() {
-    // YOUR CODE STARTS HERE
-
-    let webView = WKWebView(frame: UIScreen.main.bounds)
-    UIApplication.shared.windows.first?.addSubview(webView)
-    webView.loadHTMLString("<h1>Bonjour</h1>", baseURL: nil)
-    
+        let webView = WKWebView(frame: window.bounds)
+        webView.isOpaque = false
+        webView.backgroundColor = .black
+        webView.scrollView.isScrollEnabled = false
+        window.addSubview(webView)
+        webView.loadHTMLString("<h1 style='color:white;text-align:center;margin-top:40vh'>Bonjour</h1>", baseURL: nil)
     }
 
     // MARK: - Console Helper
