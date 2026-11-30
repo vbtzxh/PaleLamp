@@ -11,159 +11,188 @@ struct FakeJailbreakApp: App {
 }
 
 struct ContentView: View {
-    @AppStorage("accentColor") private var accentColor = "Blue"
+    @AppStorage("accentColor") private var accentColor = "Orange"
+
     @State private var showSettings = false
+    @State private var selectedTab = "Home"
+
+    @State private var logs = [
+        "[*] FakeJailbreak v1.0 (Release)",
+        "[*] Application initialized.",
+        "[*] Ready."
+    ]
 
     private var tint: Color {
         switch accentColor {
+        case "Blue": return .blue
         case "Purple": return .purple
         case "Red": return .red
         case "Green": return .green
-        case "Orange": return .orange
         case "Pink": return .pink
-        default: return .blue
+        case "Orange": return .orange
+        default: return .orange
         }
     }
 
     var body: some View {
-        NavigationStack {
-            ZStack {
-                Color(uiColor: .systemGroupedBackground)
-                    .ignoresSafeArea()
+        ZStack {
+            Color.black.ignoresSafeArea()
+
+            VStack(spacing: 0) {
+
+                // Top settings button
+                HStack {
+                    Spacer()
+
+                    Button {
+                        showSettings = true
+                    } label: {
+                        Image(systemName: "gearshape.fill")
+                            .font(.system(size: 24))
+                            .foregroundStyle(.white)
+                            .frame(width: 62, height: 62)
+                            .background(.ultraThinMaterial)
+                            .clipShape(Circle())
+                    }
+                }
+                .padding(.horizontal, 25)
+                .padding(.top, 8)
 
                 ScrollView {
-                    VStack(spacing: 22) {
+                    VStack(alignment: .leading, spacing: 30) {
 
-                        HStack {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("Respring")
-                                    .font(.largeTitle.bold())
+                        // App title
+                        Text("FakeJailbreak")
+                            .font(.system(size: 38, weight: .bold))
+                            .foregroundStyle(.white)
+                            .padding(.top, 30)
 
-                                Text("Jailbreak Utilities")
-                                    .foregroundStyle(.secondary)
-                            }
+                        // Console section
+                        VStack(alignment: .leading, spacing: 18) {
 
-                            Spacer()
+                            Label("Console", systemImage: "terminal")
+                                .font(.system(size: 19, weight: .bold))
+                                .foregroundStyle(.gray)
 
-                            Button {
-                                showSettings = true
-                            } label: {
-                                Image(systemName: "gearshape.fill")
-                                    .font(.system(size: 19))
-                                    .foregroundStyle(tint)
-                                    .frame(width: 46, height: 46)
-                                    .background(.regularMaterial)
-                                    .clipShape(RoundedRectangle(cornerRadius: 15))
-                            }
-                        }
-
-                        // Console
-                        VStack(alignment: .leading, spacing: 14) {
-                            HStack {
-                                Image(systemName: "terminal")
-                                    .foregroundStyle(tint)
-
-                                Text("Console")
-                                    .font(.headline)
-
-                                Spacer()
-
-                                Circle()
-                                    .fill(.green)
-                                    .frame(width: 8, height: 8)
-
-                                Text("READY")
-                                    .font(.caption.bold())
-                                    .foregroundStyle(.secondary)
-                            }
-
-                            Divider()
-
-                            VStack(alignment: .leading, spacing: 8) {
-                                Text("FakeJailbreak Console")
-                                    .foregroundStyle(tint)
-
-                                Text("System initialized.")
-                                    .foregroundStyle(.green)
-
-                                Text("Waiting for commands...")
-                                    .foregroundStyle(.white.opacity(0.7))
-
-                                Text("> _")
-                                    .foregroundStyle(tint)
-                            }
-                            .font(.system(size: 12, design: .monospaced))
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .frame(height: 175, alignment: .topLeading)
-                        }
-                        .padding(17)
-                        .background(Color(uiColor: .secondarySystemGroupedBackground))
-                        .clipShape(RoundedRectangle(cornerRadius: 20))
-
-                        // Respring button
-                        VStack(spacing: 13) {
-                            Image(systemName: "arrow.clockwise")
-                                .font(.system(size: 30))
-                                .foregroundStyle(tint)
-
-                            Text("Respring")
-                                .font(.title3.bold())
-
-                            Text("Restart the simulated interface.")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-
-                            Button {
-                                // FakeRespring.swift integration
-                                // Insert its actual function call here.
-                            } label: {
-                                Label("Respring", systemImage: "arrow.clockwise")
-                                    .fontWeight(.semibold)
-                                    .foregroundStyle(.white)
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 16)
-                                    .background(tint)
-                                    .clipShape(RoundedRectangle(cornerRadius: 14))
-                            }
-                        }
-                        .padding(18)
-                        .frame(maxWidth: .infinity)
-                        .background(Color(uiColor: .secondarySystemGroupedBackground))
-                        .clipShape(RoundedRectangle(cornerRadius: 20))
-
-                        Text("FakeJailbreak • Version 1.0")
-                            .font(.caption)
-                            .foregroundStyle(.tertiary)
-                    }
-                    .padding()
-                }
-            }
-            .toolbar(.hidden, for: .navigationBar)
-            .sheet(isPresented: $showSettings) {
-                NavigationStack {
-                    List {
-                        Section("Appearance") {
-                            Picker("Accent Color", selection: $accentColor) {
-                                ForEach(
-                                    ["Blue", "Purple", "Red", "Green", "Orange", "Pink"],
-                                    id: \.self
-                                ) { color in
-                                    Text(color).tag(color)
+                            ScrollView {
+                                VStack(alignment: .leading, spacing: 7) {
+                                    ForEach(Array(logs.enumerated()), id: \.offset) { _, log in
+                                        Text(log)
+                                            .foregroundStyle(.white)
+                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                    }
                                 }
+                                .font(.system(size: 14, design: .monospaced))
+                                .padding(18)
+                            }
+                            .frame(height: 275)
+                            .background(Color(white: 0.16))
+                            .clipShape(RoundedRectangle(cornerRadius: 28))
+                        }
+
+                        // Actions section
+                        VStack(alignment: .leading, spacing: 18) {
+
+                            Label("Actions", systemImage: "gearshape")
+                                .font(.system(size: 19, weight: .bold))
+                                .foregroundStyle(.gray)
+
+                            Button {
+                                logs.append("[*] Respring requested.")
+                                logs.append("[*] Waiting for implementation...")
+                            } label: {
+                                HStack {
+                                    Text("Respring")
+                                        .font(.system(size: 19, weight: .semibold))
+                                        .foregroundStyle(tint)
+
+                                    Spacer()
+                                }
+                                .padding(.horizontal, 25)
+                                .frame(height: 85)
+                                .background(Color(white: 0.12))
+                                .clipShape(Capsule())
                             }
                         }
 
-                        Section("Information") {
-                            LabeledContent("Version", value: "1.0")
-                        }
+                        Spacer(minLength: 100)
                     }
-                    .navigationTitle("Settings")
-                    .navigationBarTitleDisplayMode(.inline)
+                    .padding(.horizontal, 25)
                 }
-                .presentationDetents([.medium])
-                .presentationDragIndicator(.visible)
+
+                // Bottom navigation
+                HStack(spacing: 0) {
+                    tabButton("Home", icon: "house.fill")
+                    tabButton("Tweaks", icon: "wrench.and.screwdriver.fill")
+                    tabButton("File Browser", icon: "folder.fill")
+                }
+                .padding(8)
+                .background(.ultraThinMaterial)
+                .clipShape(Capsule())
+                .overlay {
+                    Capsule()
+                        .stroke(.white.opacity(0.12), lineWidth: 1)
+                }
+                .padding(.horizontal, 35)
+                .padding(.bottom, 12)
             }
         }
+        .preferredColorScheme(.dark)
         .tint(tint)
+        .sheet(isPresented: $showSettings) {
+            settingsView
+                .presentationDetents([.medium])
+                .presentationDragIndicator(.visible)
+        }
+    }
+
+    // Navigation buttons
+    private func tabButton(_ title: String, icon: String) -> some View {
+        Button {
+            selectedTab = title
+        } label: {
+            VStack(spacing: 6) {
+                Image(systemName: icon)
+                    .font(.system(size: 25, weight: .semibold))
+
+                Text(title)
+                    .font(.system(size: 12, weight: .semibold))
+            }
+            .foregroundStyle(selectedTab == title ? tint : .white)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 12)
+            .background {
+                if selectedTab == title {
+                    Capsule()
+                        .fill(.black.opacity(0.55))
+                }
+            }
+        }
+    }
+
+    // Settings
+    private var settingsView: some View {
+        NavigationStack {
+            List {
+                Section("Appearance") {
+                    Picker("Accent Color", selection: $accentColor) {
+                        ForEach(
+                            ["Orange", "Blue", "Purple", "Red", "Green", "Pink"],
+                            id: \.self
+                        ) { color in
+                            Text(color).tag(color)
+                        }
+                    }
+                }
+
+                Section("Application") {
+                    LabeledContent("Name", value: "FakeJailbreak")
+                    LabeledContent("Version", value: "1.0")
+                }
+            }
+            .navigationTitle("Settings")
+            .navigationBarTitleDisplayMode(.inline)
+        }
+        .preferredColorScheme(.dark)
     }
 }
