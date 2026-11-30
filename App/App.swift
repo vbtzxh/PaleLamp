@@ -130,9 +130,6 @@ struct ContentView: View {
             respring = true
         }
     }
-}
-
-    }
 
     // MARK: - Console Helper
 
