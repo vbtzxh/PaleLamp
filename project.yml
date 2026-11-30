@@ -1,0 +1,20 @@
+
+name: FakeJailbreak
+
+options:
+  bundleIdPrefix: com.fakejailbreak
+  deploymentTarget:
+    iOS: "16.0"
+
+targets:
+  FakeJailbreak:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.fakejailbreak.app
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_VERSION: 5.0
