@@ -12,38 +12,52 @@ jobs:
     runs-on: macos-26-intel
 
     steps:
+      # Checkout repository
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      # Setup Xcode
       - name: Select Xcode
         run: |
           sudo xcode-select -s /Applications/Xcode.app
           xcodebuild -version
 
-      - name: Create project
+      # Install XcodeGen
+      - name: Install XcodeGen
         run: |
           brew install xcodegen
+
+      # Generate Xcode project
+      - name: Generate project
+        run: |
           xcodegen generate
 
+      # Build application
       - name: Build IPA
         run: |
           xcodebuild \
-            -project *.xcodeproj \
+            -project FakeJailbreak.xcodeproj \
             -scheme FakeJailbreak \
             -configuration Release \
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
             -derivedDataPath build \
+            GENERATE_INFOPLIST_FILE=YES \
             CODE_SIGNING_ALLOWED=NO
 
+      # Package IPA
       - name: Package IPA
         run: |
           mkdir -p Payload
-          cp -r build/Build/Products/Release-iphoneos/*.app Payload/
+
+          cp -R build/Build/Products/Release-iphoneos/FakeJailbreak.app Payload/
+
           zip -r FakeJailbreak.ipa Payload
 
+      # Upload IPA
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
           name: FakeJailbreak-IPA
           path: FakeJailbreak.ipa
+          if-no-files-found: error
