@@ -1,5 +1,8 @@
 
 import SwiftUI
+import Foundation
+import UIKit
+import WebKit
 
 @main
 struct FakeJailbreakApp: App {
@@ -103,11 +106,6 @@ struct ContentView: View {
 //  Respring.swift: easy respring on all iOS versions (probably).
 //  Web approach developed by @neonmodder123, implemented in Swift here by @skadz108.
 //  4/9/26, https://jailbreak.party
-
-import Foundation
-import SwiftUI
-import UIKit
-import WebKit
 
 let respringdoc = """
 <!DOCTYPE html>
