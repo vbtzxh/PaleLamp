@@ -26,6 +26,12 @@ jobs:
         run: |
           brew install xcodegen
 
+      # Install app icon
+      - name: Install app icon
+        run: |
+          mkdir -p Resources/Assets.xcassets/AppIcon.appiconset
+          base64 -D -i Assets/icon.b64 -o Resources/Assets.xcassets/AppIcon.appiconset/icon.png
+
       # Generate project
       - name: Generate project
         run: |

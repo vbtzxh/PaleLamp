@@ -101,6 +101,7 @@ struct SectionHeader: View {
 
 struct PageTitle: View {
     @AppStorage("settings_headerSize") private var size: Double = 30
+    @AppStorage("settings_headerOffset") private var headerOffset: Double = 20
     @AppStorage("settings_titleDesign") private var design = "Default"
     let title: String
     let subtitle: String
@@ -123,7 +124,7 @@ struct PageTitle: View {
                 .foregroundStyle(.gray)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.top, Layout.top)
+        .padding(.top, headerOffset)
     }
 }
 
@@ -265,6 +266,7 @@ struct HomeView: View {
     @AppStorage("settings_showLogs") private var showLogs = true
     @AppStorage("settings_showRespring") private var showRespring = true
     @AppStorage("settings_headerSize") private var headerSize: Double = 30
+    @AppStorage("settings_headerOffset") private var headerOffset: Double = 20
     @State private var showSettings = false
 
     var body: some View {
@@ -299,7 +301,7 @@ struct HomeView: View {
                             }
                             .buttonStyle(.plain)
                         }
-                        .padding(.top, Layout.top)
+                        .padding(.top, headerOffset)
 
                         if showLogs {
                             VStack(alignment: .leading, spacing: Layout.row) {
@@ -456,6 +458,7 @@ struct FileBrowserView: View {
     @AppStorage("settings_theme") private var theme = "Dark"
     @AppStorage("settings_accent") private var accent = "Orange"
     @AppStorage("settings_headerSize") private var headerSize: Double = 30
+    @AppStorage("settings_headerOffset") private var headerOffset: Double = 20
     @State private var files: [FileEntry] = []
     @State private var search = ""
     @State private var selected: FileEntry?
@@ -494,7 +497,7 @@ struct FileBrowserView: View {
                             }
                             .buttonStyle(.plain)
                         }
-                        .padding(.top, Layout.top)
+                        .padding(.top, headerOffset)
 
                         VStack(alignment: .leading, spacing: Layout.row) {
                             ForEach(filtered) { file in
@@ -672,6 +675,7 @@ struct SettingsView: View {
     @AppStorage("settings_showFlags") private var showFlags = true
     @AppStorage("settings_headerSize") private var headerSize: Double = 30
     @AppStorage("settings_titleDesign") private var titleDesign = "Default"
+    @AppStorage("settings_headerOffset") private var headerOffset: Double = 20
 
     var body: some View {
         NavigationStack {
@@ -716,7 +720,7 @@ struct SettingsView: View {
                             HStack {
                                 Text("Header Size")
                                 Spacer(minLength: 8)
-                                Text("(Int(headerSize)) pt")
+                                Text("\(Int(headerSize)) pt")
                                     .font(.system(.subheadline, design: .monospaced))
                                     .foregroundStyle(.secondary)
                             }
@@ -727,6 +731,17 @@ struct SettingsView: View {
                             Text("Default").tag("Default")
                             Text("Rounded").tag("Rounded")
                             Text("Monospaced").tag("Monospaced")
+                        }
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack {
+                                Text("Header Offset")
+                                Spacer(minLength: 8)
+                                Text("\(Int(headerOffset)) pt")
+                                    .font(.system(.subheadline, design: .monospaced))
+                                    .foregroundStyle(.secondary)
+                            }
+                            Slider(value: $headerOffset, in: 0...120, step: 1)
+                                .tint(Color.appAccent(accent))
                         }
                         Toggle("Compact Cards", isOn: $compactCards)
                         Toggle("Haptic Feedback", isOn: $haptics)
@@ -792,6 +807,7 @@ struct SettingsView: View {
         showFlags = true
         headerSize = 30
         titleDesign = "Default"
+        headerOffset = 20
     }
 }
 
