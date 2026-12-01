@@ -95,6 +95,10 @@ struct RootView: View {
             FileBrowserView()
                 .tabItem { Label("File Browser", systemImage: "folder.fill") }
                 .tag(2)
+            
+            AdvancedView()
+                .tabItem { Label("Advanced", systemImage: "sparkles") }
+                .tag(3)
         }
         .tint(.orange)
         // Custom Tab Bar Background (pour faire style flottant)
@@ -416,5 +420,113 @@ struct SettingsView: View {
             }
         }
         .preferredColorScheme(.dark)
+    }
+}
+
+
+// MARK: - Advanced View
+
+struct AdvancedView: View {
+    @AppStorage("adv_perfMode") private var perfMode = false
+    @AppStorage("adv_batterySaver") private var batterySaver = false
+    @AppStorage("adv_gpuBoost") private var gpuBoost = false
+    @AppStorage("adv_refreshRate") private var refreshRate: Double = 60.0
+    @AppStorage("adv_brightness") private var brightness: Double = 75.0
+    @AppStorage("adv_volumeBoost") private var volumeBoost: Double = 100.0
+    @AppStorage("adv_trueTone") private var trueTone = false
+    @AppStorage("adv_hideHomeBar") private var hideHomeBar = false
+    @AppStorage("adv_spatialAudio") private var spatialAudio = false
+    @AppStorage("adv_wifiBoost") private var wifiBoost = false
+    @AppStorage("adv_bluetoothBoost") private var bluetoothBoost = false
+    @AppStorage("adv_screenRecord") private var screenRecord = false
+    @AppStorage("adv_lowPower") private var lowPower = false
+    @AppStorage("adv_profile") private var profile = "Balanced"
+
+    private var activeCount: Int {
+        [perfMode, batterySaver, gpuBoost, trueTone, hideHomeBar, spatialAudio, wifiBoost, bluetoothBoost, screenRecord, lowPower].filter { $0 }.count
+    }
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                Color.black.ignoresSafeArea()
+
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 24) {
+                        Text("Advanced")
+                            .font(.system(size: 40, weight: .bold))
+                            .foregroundStyle(.white)
+                            .padding(.top, 20)
+
+                        HStack(spacing: 12) {
+                            Image(systemName: "bolt.fill")
+                                .font(.title2)
+                                .foregroundStyle(.orange)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("\(activeCount) modules active")
+                                    .foregroundStyle(.white)
+                                Text("PaleLamp engine ready")
+                                    .font(.caption)
+                                    .foregroundStyle(.gray)
+                            }
+                            Spacer()
+                        }
+                        .padding(20)
+                        .background(Color(white: 0.1))
+                        .clipShape(RoundedRectangle(cornerRadius: 20))
+
+                        VStack(alignment: .leading, spacing: 16) {
+                            Text("Performance").font(.headline).foregroundStyle(.gray)
+                            TweakToggle(title: "Performance Mode", isOn: $perfMode)
+                            TweakToggle(title: "Battery Saver", isOn: $batterySaver)
+                            TweakToggle(title: "GPU Boost", isOn: $gpuBoost)
+                            TweakSlider(title: "Refresh Rate", value: $refreshRate, range: 30...120, unit: " Hz")
+                            Picker("Profile", selection: $profile) {
+                                Text("Power Saver").tag("Power Saver")
+                                Text("Balanced").tag("Balanced")
+                                Text("Performance").tag("Performance")
+                            }
+                            .tint(.orange)
+                        }
+                        .padding(20)
+                        .background(Color(white: 0.1))
+                        .clipShape(RoundedRectangle(cornerRadius: 20))
+
+                        VStack(alignment: .leading, spacing: 16) {
+                            Text("Display & Audio").font(.headline).foregroundStyle(.gray)
+                            TweakSlider(title: "Brightness", value: $brightness, range: 0...100, unit: "%")
+                            TweakSlider(title: "Volume Boost", value: $volumeBoost, range: 50...200, unit: "%")
+                            TweakToggle(title: "True Tone", isOn: $trueTone)
+                            TweakToggle(title: "Hide Home Bar", isOn: $hideHomeBar)
+                            TweakToggle(title: "Spatial Audio", isOn: $spatialAudio)
+                        }
+                        .padding(20)
+                        .background(Color(white: 0.1))
+                        .clipShape(RoundedRectangle(cornerRadius: 20))
+
+                        VStack(alignment: .leading, spacing: 16) {
+                            Text("Connectivity").font(.headline).foregroundStyle(.gray)
+                            TweakToggle(title: "Wi-Fi Boost", isOn: $wifiBoost)
+                            TweakToggle(title: "Bluetooth Boost", isOn: $bluetoothBoost)
+                        }
+                        .padding(20)
+                        .background(Color(white: 0.1))
+                        .clipShape(RoundedRectangle(cornerRadius: 20))
+
+                        VStack(alignment: .leading, spacing: 16) {
+                            Text("System").font(.headline).foregroundStyle(.gray)
+                            TweakToggle(title: "Screen Recording", isOn: $screenRecord)
+                            TweakToggle(title: "Low Power Mode", isOn: $lowPower)
+                        }
+                        .padding(20)
+                        .background(Color(white: 0.1))
+                        .clipShape(RoundedRectangle(cornerRadius: 20))
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 100)
+                }
+            }
+            .navigationBarHidden(true)
+        }
     }
 }
