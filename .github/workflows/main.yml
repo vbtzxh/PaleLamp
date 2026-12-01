@@ -1,5 +1,8 @@
 name: Build IPA
 
+permissions:
+  contents: write
+
 on:
   push:
     branches:
@@ -34,6 +37,7 @@ jobs:
       # Build application
       - name: Build IPA
         run: |
+          set -o pipefail
           xcodebuild \
             -project PaleLamp.xcodeproj \
             -scheme FakeJailbreak \
@@ -42,7 +46,7 @@ jobs:
             -destination 'generic/platform=iOS' \
             -derivedDataPath build \
             GENERATE_INFOPLIST_FILE=YES \
-            CODE_SIGNING_ALLOWED=NO
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log
 
       # Package IPA
       - name: Package IPA
@@ -60,3 +64,14 @@ jobs:
           name: PaleLamp-IPA
           path: PaleLamp.ipa
           if-no-files-found: error
+
+      # Publish compiler output on failure so it can be inspected
+      - name: Publish build log on failure
+        if: failure()
+        run: |
+          git checkout -b ci-build-log
+          git config user.name "CI"
+          git config user.email "ci@users.noreply.github.com"
+          git add -f build.log
+          git commit -m "ci build log" || true
+          git push -f origin ci-build-log
