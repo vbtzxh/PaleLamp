@@ -3,13 +3,107 @@ import UIKit
 import WebKit
 import Combine
 
-@main
-struct PaleLampApp: App {
-    @StateObject private var manager = RespringManager()
-    var body: some Scene {
-        WindowGroup {
-            RootView().environmentObject(manager)
+// MARK: - Layout
+
+enum Layout {
+    static let page: CGFloat = 20
+    static let section: CGFloat = 24
+    static let row: CGFloat = 16
+    static let top: CGFloat = 20
+    static let bottom: CGFloat = 100
+    static let titleSize: CGFloat = 40
+}
+
+// MARK: - Appearance
+
+extension Color {
+    static func appAccent(_ name: String) -> Color {
+        switch name {
+        case "Blue": return .blue
+        case "Green": return .green
+        case "Pink": return .pink
+        case "Purple": return .purple
+        case "Red": return .red
+        case "Yellow": return .yellow
+        default: return .orange
         }
+    }
+
+    static func appBackground(_ theme: String) -> Color {
+        switch theme {
+        case "Graphite": return Color(white: 0.12)
+        case "Midnight": return Color(red: 0.05, green: 0.07, blue: 0.13)
+        default: return .black
+        }
+    }
+
+    static func appSurface(_ theme: String) -> Color {
+        switch theme {
+        case "OLED Black": return Color(white: 0.06)
+        case "Graphite": return Color(white: 0.18)
+        case "Midnight": return Color(red: 0.10, green: 0.13, blue: 0.22)
+        default: return Color(white: 0.1)
+        }
+    }
+}
+
+private func typeSize(for name: String) -> DynamicTypeSize {
+    switch name {
+    case "Compact": return .xSmall
+    case "Large": return .large
+    case "Extra Large": return .xxLarge
+    default: return .medium
+    }
+}
+
+struct CardStyle: ViewModifier {
+    @AppStorage("settings_theme") private var theme = "Dark"
+    @AppStorage("settings_compactCards") private var compact = false
+    @AppStorage("settings_cardRadius") private var radius: Double = 20
+
+    func body(content: Content) -> some View {
+        content
+            .padding(compact ? 12 : 20)
+            .background(Color.appSurface(theme))
+            .clipShape(RoundedRectangle(cornerRadius: radius))
+    }
+}
+
+extension View {
+    func appCard() -> some View {
+        modifier(CardStyle())
+    }
+}
+
+struct SectionHeader: View {
+    let title: String
+    let icon: String
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: icon)
+            Text(title)
+        }
+        .font(.headline)
+        .foregroundStyle(.secondary)
+    }
+}
+
+struct PageTitle: View {
+    let title: String
+    let subtitle: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.system(size: Layout.titleSize, weight: .bold))
+                .foregroundStyle(.white)
+            Text(subtitle)
+                .font(.subheadline)
+                .foregroundStyle(.gray)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, Layout.top)
     }
 }
 
@@ -82,33 +176,48 @@ final class RespringManager: ObservableObject {
 
 struct RootView: View {
     @State private var selectedTab = 0
+    @AppStorage("settings_accent") private var accent = "Orange"
+    @AppStorage("settings_textSize") private var textSize = "Standard"
+    @AppStorage("settings_theme") private var theme = "Dark"
+    @AppStorage("settings_showTweaks") private var showTweaks = true
+    @AppStorage("settings_showFiles") private var showFiles = true
+    @AppStorage("settings_showAdvanced") private var showAdvanced = true
+
+    init() {
+        let appearance = UITabBarAppearance()
+        appearance.configureWithOpaqueBackground()
+        appearance.backgroundColor = UIColor(white: 0.1, alpha: 1.0)
+        UITabBar.appearance().standardAppearance = appearance
+        UITabBar.appearance().scrollEdgeAppearance = appearance
+    }
+
     var body: some View {
         TabView(selection: $selectedTab) {
             HomeView()
                 .tabItem { Label("Home", systemImage: "house.fill") }
                 .tag(0)
-            
-            TweaksView()
-                .tabItem { Label("Tweaks", systemImage: "wrench.and.screwdriver.fill") }
-                .tag(1)
-            
-            FileBrowserView()
-                .tabItem { Label("File Browser", systemImage: "folder.fill") }
-                .tag(2)
-            
-            AdvancedView()
-                .tabItem { Label("Advanced", systemImage: "sparkles") }
-                .tag(3)
+
+            if showTweaks {
+                TweaksView()
+                    .tabItem { Label("Tweaks", systemImage: "wrench.and.screwdriver.fill") }
+                    .tag(1)
+            }
+
+            if showFiles {
+                FileBrowserView()
+                    .tabItem { Label("File Browser", systemImage: "folder.fill") }
+                    .tag(2)
+            }
+
+            if showAdvanced {
+                AdvancedView()
+                    .tabItem { Label("Advanced", systemImage: "sparkles") }
+                    .tag(3)
+            }
         }
-        .tint(.orange)
-        // Custom Tab Bar Background (pour faire style flottant)
-        .onAppear {
-            let appearance = UITabBarAppearance()
-            appearance.configureWithOpaqueBackground()
-            appearance.backgroundColor = UIColor(white: 0.1, alpha: 1.0)
-            UITabBar.appearance().standardAppearance = appearance
-            UITabBar.appearance().scrollEdgeAppearance = appearance
-        }
+        .tint(Color.appAccent(accent))
+        .dynamicTypeSize(typeSize(for: textSize))
+        .background(Color.appBackground(theme).ignoresSafeArea())
     }
 }
 
@@ -116,88 +225,96 @@ struct RootView: View {
 
 struct HomeView: View {
     @EnvironmentObject var manager: RespringManager
+    @AppStorage("settings_theme") private var theme = "Dark"
+    @AppStorage("settings_accent") private var accent = "Orange"
+    @AppStorage("settings_haptics") private var haptics = false
+    @AppStorage("settings_showLogs") private var showLogs = true
+    @AppStorage("settings_showRespring") private var showRespring = true
     @State private var showSettings = false
 
     var body: some View {
         NavigationStack {
-            ZStack(alignment: .topTrailing) {
-                Color.black.ignoresSafeArea()
-                
+            ZStack {
+                Color.appBackground(theme).ignoresSafeArea()
+
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 24) {
-                        
-                        // Title
-                        Text("PaleLamp")
-                            .font(.system(size: 48, weight: .bold))
-                            .foregroundStyle(.white)
-                            .padding(.top, 20)
-                        
-                        // Logs Section
-                        VStack(alignment: .leading, spacing: 12) {
-                            HStack(spacing: 8) {
-                                Image(systemName: "terminal.fill")
-                                Text("Logs")
+                    VStack(alignment: .leading, spacing: Layout.section) {
+                        HStack(alignment: .center, spacing: 12) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("PaleLamp")
+                                    .font(.system(size: 44, weight: .bold))
+                                    .foregroundStyle(.white)
+                                Text("Control center")
+                                    .font(.subheadline)
+                                    .foregroundStyle(.gray)
                             }
-                            .font(.headline)
-                            .foregroundStyle(.gray)
-                            
-                            ScrollView {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    ForEach(manager.logs, id: \.self) { log in
-                                        Text(log)
-                                            .font(.system(size: 12, design: .monospaced))
-                                            .foregroundStyle(log.contains("[!]") ? .red : (log.contains("(wq)") ? .gray : .white))
-                                    }
-                                }
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(16)
-                            }
-                            .frame(height: 200)
-                            .background(Color(white: 0.1))
-                            .clipShape(RoundedRectangle(cornerRadius: 20))
-                        }
-                        
-                        // Actions Section
-                        VStack(alignment: .leading, spacing: 12) {
-                            HStack(spacing: 8) {
-                                Image(systemName: "gearshape.fill")
-                                Text("Actions")
-                            }
-                            .font(.headline)
-                            .foregroundStyle(.gray)
-                            
+
+                            Spacer(minLength: 0)
+
                             Button {
-                                manager.triggerRespring()
+                                if haptics { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
+                                showSettings = true
                             } label: {
-                                Text("Respring")
-                                    .font(.body.weight(.medium))
-                                    .foregroundStyle(.orange)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .padding(.horizontal, 20)
-                                    .padding(.vertical, 18)
-                                    .background(Color(white: 0.1))
-                                    .clipShape(Capsule())
+                                Image(systemName: "gearshape.fill")
+                                    .font(.system(size: 18))
+                                    .foregroundStyle(.white)
+                                    .frame(width: 42, height: 42)
+                                    .background(Color.appSurface(theme))
+                                    .clipShape(Circle())
                             }
+                            .buttonStyle(.plain)
                         }
-                        
+                        .padding(.top, Layout.top)
+
+                        if showLogs {
+                            VStack(alignment: .leading, spacing: Layout.row) {
+                                SectionHeader(title: "Logs", icon: "terminal.fill")
+
+                                ScrollView {
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        ForEach(manager.logs, id: \.self) { log in
+                                            Text(log)
+                                                .font(.system(size: 12, design: .monospaced))
+                                                .foregroundStyle(log.contains("[!]") ? .red : (log.contains("(wq)") ? .gray : .white))
+                                        }
+                                    }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                }
+                                .frame(height: 200)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .appCard()
+                        }
+
+                        if showRespring {
+                            VStack(alignment: .leading, spacing: Layout.row) {
+                                SectionHeader(title: "Actions", icon: "gearshape.fill")
+
+                                Button {
+                                    if haptics { UIImpactFeedbackGenerator(style: .medium).impactOccurred() }
+                                    manager.triggerRespring()
+                                } label: {
+                                    HStack(spacing: 10) {
+                                        Image(systemName: "arrow.triangle.2.circlepath")
+                                        Text("Respring")
+                                        Spacer(minLength: 0)
+                                    }
+                                    .font(.body.weight(.medium))
+                                    .foregroundStyle(Color.appAccent(accent))
+                                    .padding(.horizontal, 16)
+                                    .padding(.vertical, 14)
+                                    .background(Color.appSurface(theme))
+                                    .clipShape(Capsule())
+                                }
+                                .buttonStyle(.plain)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
                     }
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, 100) // Space for tab bar
+                    .padding(.horizontal, Layout.page)
+                    .padding(.bottom, Layout.bottom)
                 }
-                
-                // Settings Gear (Floating)
-                Button {
-                    showSettings = true
-                } label: {
-                    Image(systemName: "gearshape.fill")
-                        .font(.system(size: 20))
-                        .foregroundStyle(.white)
-                        .padding(14)
-                        .background(Color(white: 0.15))
-                        .clipShape(Circle())
-                }
-                .padding(.trailing, 20)
-                .padding(.top, 20)
+                .scrollIndicators(.hidden)
             }
             .navigationBarHidden(true)
             .sheet(isPresented: $showSettings) {
@@ -207,92 +324,76 @@ struct HomeView: View {
     }
 }
 
-// MARK: - Tweaks View (Nouvelles Features)
+// MARK: - Tweaks View
 
 struct TweaksView: View {
-    // Sliders et faux réglages
+    @AppStorage("settings_theme") private var theme = "Dark"
+    @AppStorage("settings_accent") private var accent = "Orange"
     @AppStorage("tweak_animSpeed") private var animSpeed: Double = 1.0
     @AppStorage("tweak_blurIntensity") private var blurIntensity: Double = 50.0
     @AppStorage("tweak_cornerRadius") private var cornerRadius: Double = 20.0
-    
-    // Toggles
     @AppStorage("tweak_forceUpgrade") private var forceUpgrade = false
     @AppStorage("tweak_forceDowngrade") private var forceDowngrade = false
     @AppStorage("tweak_aiOverride") private var aiOverride = false
     @AppStorage("tweak_5GOverride") private var enable5G = false
     @AppStorage("tweak_dynamicIsland") private var dynamicIsland = false
-    
-    // Picker
     @AppStorage("tweak_iosVersion") private var spoofedVersion = "iOS 18.0"
     @AppStorage("tweak_deviceModel") private var spoofedDevice = "iPhone17,1"
 
     var body: some View {
         NavigationStack {
             ZStack {
-                Color.black.ignoresSafeArea()
-                
+                Color.appBackground(theme).ignoresSafeArea()
+
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 24) {
-                        
-                        Text("Tweaks")
-                            .font(.system(size: 40, weight: .bold))
-                            .foregroundStyle(.white)
-                            .padding(.top, 20)
-                        
-                        // Section: Sliders
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text("System Sliders").font(.headline).foregroundStyle(.gray)
-                            
+                    VStack(alignment: .leading, spacing: Layout.section) {
+                        PageTitle(title: "Tweaks", subtitle: "System parameters")
+
+                        VStack(alignment: .leading, spacing: Layout.row) {
+                            SectionHeader(title: "System Sliders", icon: "slider.horizontal.3")
                             TweakSlider(title: "Animation Speed", value: $animSpeed, range: 0.1...2.0, unit: "x")
                             TweakSlider(title: "UI Blur Intensity", value: $blurIntensity, range: 0...100, unit: "%")
                             TweakSlider(title: "Corner Radius", value: $cornerRadius, range: 0...50, unit: "pt")
                         }
-                        .padding(20)
-                        .background(Color(white: 0.1))
-                        .clipShape(RoundedRectangle(cornerRadius: 20))
-                        
-                        // Section: System Overrides
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text("System Overrides").font(.headline).foregroundStyle(.gray)
-                            
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .appCard()
+
+                        VStack(alignment: .leading, spacing: Layout.row) {
+                            SectionHeader(title: "System Overrides", icon: "wrench.and.screwdriver.fill")
                             TweakToggle(title: "Force iOS Upgrade", isOn: $forceUpgrade)
                             TweakToggle(title: "Force iOS Downgrade", isOn: $forceDowngrade)
                             TweakToggle(title: "Apple Intelligence Bypass", isOn: $aiOverride)
                             TweakToggle(title: "Force 5G Toggle", isOn: $enable5G)
                             TweakToggle(title: "Dynamic Island Simulation", isOn: $dynamicIsland)
                         }
-                        .padding(20)
-                        .background(Color(white: 0.1))
-                        .clipShape(RoundedRectangle(cornerRadius: 20))
-                        
-                        // Section: Spoofing
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text("Spoofing").font(.headline).foregroundStyle(.gray)
-                            
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .appCard()
+
+                        VStack(alignment: .leading, spacing: Layout.row) {
+                            SectionHeader(title: "Spoofing", icon: "person.crop.circle.badge.questionmark")
                             Picker("Spoof iOS Version", selection: $spoofedVersion) {
                                 Text("iOS 16.5").tag("iOS 16.5")
                                 Text("iOS 17.0").tag("iOS 17.0")
                                 Text("iOS 18.0").tag("iOS 18.0")
                                 Text("iOS 27.0").tag("iOS 27.0")
                             }
-                            .tint(.orange)
-                            
+                            .tint(Color.appAccent(accent))
+
                             Picker("Spoof Device Model", selection: $spoofedDevice) {
                                 Text("iPhone13,1").tag("iPhone13,1")
                                 Text("iPhone16,2").tag("iPhone16,2")
                                 Text("iPhone17,1").tag("iPhone17,1")
                                 Text("iPad16,3").tag("iPad16,3")
                             }
-                            .tint(.orange)
+                            .tint(Color.appAccent(accent))
                         }
-                        .padding(20)
-                        .background(Color(white: 0.1))
-                        .clipShape(RoundedRectangle(cornerRadius: 20))
-                        
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .appCard()
                     }
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, 100)
+                    .padding(.horizontal, Layout.page)
+                    .padding(.bottom, Layout.bottom)
                 }
+                .scrollIndicators(.hidden)
             }
             .navigationBarHidden(true)
         }
@@ -302,29 +403,32 @@ struct TweaksView: View {
 // MARK: - File Browser View
 
 struct FileBrowserView: View {
+    @AppStorage("settings_theme") private var theme = "Dark"
+
     var body: some View {
         NavigationStack {
             ZStack {
-                Color.black.ignoresSafeArea()
-                VStack(alignment: .leading, spacing: 20) {
-                    Text("File Browser")
-                        .font(.system(size: 40, weight: .bold))
-                        .foregroundStyle(.white)
-                        .padding(.top, 20)
-                    
-                    VStack(alignment: .leading, spacing: 12) {
-                        FileRow(icon: "folder.fill", name: "System", path: "/System/Library")
-                        FileRow(icon: "folder.fill", name: "User", path: "/var/mobile")
-                        FileRow(icon: "doc.text.fill", name: "MobileGestalt.plist", path: "/var/containers/Shared/SystemGroup/...")
-                        FileRow(icon: "doc.text.fill", name: "Preferences.plist", path: "/var/mobile/Library/Preferences/...")
+                Color.appBackground(theme).ignoresSafeArea()
+
+                ScrollView {
+                    VStack(alignment: .leading, spacing: Layout.section) {
+                        PageTitle(title: "File Browser", subtitle: "Browsed locations")
+
+                        VStack(alignment: .leading, spacing: Layout.row) {
+                            FileRow(icon: "folder.fill", name: "System", path: "/System/Library")
+                            FileRow(icon: "folder.fill", name: "User", path: "/var/mobile")
+                            FileRow(icon: "doc.text.fill", name: "MobileGestalt.plist", path: "/var/containers/Shared/SystemGroup/...")
+                            FileRow(icon: "doc.text.fill", name: "Preferences.plist", path: "/var/mobile/Library/Preferences/...")
+                            FileRow(icon: "folder.fill", name: "Caches", path: "/var/mobile/Library/Caches")
+                            FileRow(icon: "doc.text.fill", name: "LaunchServices.plist", path: "/var/mobile/Library/Preferences/...")
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .appCard()
                     }
-                    .padding(20)
-                    .background(Color(white: 0.1))
-                    .clipShape(RoundedRectangle(cornerRadius: 20))
-                    
-                    Spacer()
+                    .padding(.horizontal, Layout.page)
+                    .padding(.bottom, Layout.bottom)
                 }
-                .padding(.horizontal, 20)
+                .scrollIndicators(.hidden)
             }
             .navigationBarHidden(true)
         }
@@ -334,51 +438,55 @@ struct FileBrowserView: View {
 // MARK: - UI Components
 
 struct TweakSlider: View {
+    @AppStorage("settings_accent") private var accent = "Orange"
     let title: String
     @Binding var value: Double
     let range: ClosedRange<Double>
     let unit: String
-    
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text(title).foregroundStyle(.white)
-                Spacer()
+                Spacer(minLength: 8)
                 Text("\(String(format: "%.1f", value))\(unit)")
                     .font(.system(.subheadline, design: .monospaced))
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Color.appAccent(accent))
             }
             Slider(value: $value, in: range)
-                .tint(.orange)
+                .tint(Color.appAccent(accent))
         }
     }
 }
 
 struct TweakToggle: View {
+    @AppStorage("settings_accent") private var accent = "Orange"
     let title: String
     @Binding var isOn: Bool
-    
+
     var body: some View {
         Toggle(title, isOn: $isOn)
-            .tint(.orange)
+            .tint(Color.appAccent(accent))
             .foregroundStyle(.white)
     }
 }
 
 struct FileRow: View {
+    @AppStorage("settings_accent") private var accent = "Orange"
     let icon: String
     let name: String
     let path: String
-    
+
     var body: some View {
-        HStack {
+        HStack(spacing: 12) {
             Image(systemName: icon)
-                .foregroundStyle(.orange)
+                .foregroundStyle(Color.appAccent(accent))
                 .frame(width: 24)
             VStack(alignment: .leading, spacing: 2) {
                 Text(name).foregroundStyle(.white)
                 Text(path).font(.caption).foregroundStyle(.gray)
             }
+            Spacer(minLength: 0)
         }
         .padding(.vertical, 4)
     }
@@ -389,44 +497,123 @@ struct FileRow: View {
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("settings_theme") private var theme = "Dark"
+    @AppStorage("settings_accent") private var accent = "Orange"
+    @AppStorage("settings_textSize") private var textSize = "Standard"
+    @AppStorage("settings_cardRadius") private var cardRadius: Double = 20
+    @AppStorage("settings_compactCards") private var compactCards = false
+    @AppStorage("settings_haptics") private var haptics = false
     @AppStorage("settings_debugMode") private var debugMode = false
+    @AppStorage("settings_showLogs") private var showLogs = true
+    @AppStorage("settings_showRespring") private var showRespring = true
+    @AppStorage("settings_showTweaks") private var showTweaks = true
+    @AppStorage("settings_showFiles") private var showFiles = true
+    @AppStorage("settings_showAdvanced") private var showAdvanced = true
 
     var body: some View {
         NavigationStack {
             ZStack {
-                Color.black.ignoresSafeArea()
+                Color.appBackground(theme).ignoresSafeArea()
+
                 Form {
-                    Section("General") {
+                    Section("Appearance") {
                         Picker("Theme", selection: $theme) {
                             Text("Dark").tag("Dark")
                             Text("OLED Black").tag("OLED Black")
+                            Text("Graphite").tag("Graphite")
+                            Text("Midnight").tag("Midnight")
                         }
-                        Toggle("Enable Debug Mode", isOn: $debugMode)
+                        Picker("Accent Color", selection: $accent) {
+                            Text("Orange").tag("Orange")
+                            Text("Blue").tag("Blue")
+                            Text("Green").tag("Green")
+                            Text("Pink").tag("Pink")
+                            Text("Purple").tag("Purple")
+                            Text("Red").tag("Red")
+                            Text("Yellow").tag("Yellow")
+                        }
+                        Picker("Text Size", selection: $textSize) {
+                            Text("Compact").tag("Compact")
+                            Text("Standard").tag("Standard")
+                            Text("Large").tag("Large")
+                            Text("Extra Large").tag("Extra Large")
+                        }
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack {
+                                Text("Card Corner Radius")
+                                Spacer(minLength: 8)
+                                Text("\(Int(cardRadius)) pt")
+                                    .font(.system(.subheadline, design: .monospaced))
+                                    .foregroundStyle(.secondary)
+                            }
+                            Slider(value: $cardRadius, in: 0...32, step: 1)
+                                .tint(Color.appAccent(accent))
+                        }
+                        Toggle("Compact Cards", isOn: $compactCards)
+                        Toggle("Haptic Feedback", isOn: $haptics)
                     }
+
+                    Section("Home Screen") {
+                        Toggle("Show Logs", isOn: $showLogs)
+                        Toggle("Show Respring", isOn: $showRespring)
+                    }
+
+                    Section("Tabs") {
+                        Toggle("Tweaks", isOn: $showTweaks)
+                        Toggle("File Browser", isOn: $showFiles)
+                        Toggle("Advanced", isOn: $showAdvanced)
+                    }
+
+                    Section("Advanced") {
+                        Toggle("Debug Mode", isOn: $debugMode)
+                        Button("Restore Defaults") { restoreDefaults() }
+                            .foregroundStyle(.red)
+                    }
+
                     Section("About") {
                         LabeledContent("Version", value: "0.2.1")
                         LabeledContent("Engine", value: "PaleLamp Core")
                         LabeledContent("Device", value: UIDevice.current.model)
+                        LabeledContent("iOS", value: UIDevice.current.systemVersion)
+                        if debugMode {
+                            LabeledContent("Build", value: "release")
+                        }
                     }
                 }
                 .scrollContentBackground(.hidden)
+                .tint(Color.appAccent(accent))
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Done") { dismiss() }.tint(.orange)
+                    Button("Done") { dismiss() }
                 }
             }
         }
         .preferredColorScheme(.dark)
     }
-}
 
+    private func restoreDefaults() {
+        theme = "Dark"
+        accent = "Orange"
+        textSize = "Standard"
+        cardRadius = 20
+        compactCards = false
+        haptics = false
+        debugMode = false
+        showLogs = true
+        showRespring = true
+        showTweaks = true
+        showFiles = true
+        showAdvanced = true
+    }
+}
 
 // MARK: - Advanced View
 
 struct AdvancedView: View {
+    @AppStorage("settings_theme") private var theme = "Dark"
+    @AppStorage("settings_accent") private var accent = "Orange"
     @AppStorage("adv_perfMode") private var perfMode = false
     @AppStorage("adv_batterySaver") private var batterySaver = false
     @AppStorage("adv_gpuBoost") private var gpuBoost = false
@@ -449,19 +636,16 @@ struct AdvancedView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                Color.black.ignoresSafeArea()
+                Color.appBackground(theme).ignoresSafeArea()
 
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 24) {
-                        Text("Advanced")
-                            .font(.system(size: 40, weight: .bold))
-                            .foregroundStyle(.white)
-                            .padding(.top, 20)
+                    VStack(alignment: .leading, spacing: Layout.section) {
+                        PageTitle(title: "Advanced", subtitle: "System modules")
 
                         HStack(spacing: 12) {
                             Image(systemName: "bolt.fill")
                                 .font(.title2)
-                                .foregroundStyle(.orange)
+                                .foregroundStyle(Color.appAccent(accent))
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("\(activeCount) modules active")
                                     .foregroundStyle(.white)
@@ -469,14 +653,13 @@ struct AdvancedView: View {
                                     .font(.caption)
                                     .foregroundStyle(.gray)
                             }
-                            Spacer()
+                            Spacer(minLength: 0)
                         }
-                        .padding(20)
-                        .background(Color(white: 0.1))
-                        .clipShape(RoundedRectangle(cornerRadius: 20))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .appCard()
 
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text("Performance").font(.headline).foregroundStyle(.gray)
+                        VStack(alignment: .leading, spacing: Layout.row) {
+                            SectionHeader(title: "Performance", icon: "gauge.high")
                             TweakToggle(title: "Performance Mode", isOn: $perfMode)
                             TweakToggle(title: "Battery Saver", isOn: $batterySaver)
                             TweakToggle(title: "GPU Boost", isOn: $gpuBoost)
@@ -486,45 +669,42 @@ struct AdvancedView: View {
                                 Text("Balanced").tag("Balanced")
                                 Text("Performance").tag("Performance")
                             }
-                            .tint(.orange)
+                            .tint(Color.appAccent(accent))
                         }
-                        .padding(20)
-                        .background(Color(white: 0.1))
-                        .clipShape(RoundedRectangle(cornerRadius: 20))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .appCard()
 
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text("Display & Audio").font(.headline).foregroundStyle(.gray)
+                        VStack(alignment: .leading, spacing: Layout.row) {
+                            SectionHeader(title: "Display & Audio", icon: "speaker.wave.3.fill")
                             TweakSlider(title: "Brightness", value: $brightness, range: 0...100, unit: "%")
                             TweakSlider(title: "Volume Boost", value: $volumeBoost, range: 50...200, unit: "%")
                             TweakToggle(title: "True Tone", isOn: $trueTone)
                             TweakToggle(title: "Hide Home Bar", isOn: $hideHomeBar)
                             TweakToggle(title: "Spatial Audio", isOn: $spatialAudio)
                         }
-                        .padding(20)
-                        .background(Color(white: 0.1))
-                        .clipShape(RoundedRectangle(cornerRadius: 20))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .appCard()
 
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text("Connectivity").font(.headline).foregroundStyle(.gray)
+                        VStack(alignment: .leading, spacing: Layout.row) {
+                            SectionHeader(title: "Connectivity", icon: "antenna.radiowaves.left.and.right")
                             TweakToggle(title: "Wi-Fi Boost", isOn: $wifiBoost)
                             TweakToggle(title: "Bluetooth Boost", isOn: $bluetoothBoost)
                         }
-                        .padding(20)
-                        .background(Color(white: 0.1))
-                        .clipShape(RoundedRectangle(cornerRadius: 20))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .appCard()
 
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text("System").font(.headline).foregroundStyle(.gray)
+                        VStack(alignment: .leading, spacing: Layout.row) {
+                            SectionHeader(title: "System", icon: "gearshape.2.fill")
                             TweakToggle(title: "Screen Recording", isOn: $screenRecord)
                             TweakToggle(title: "Low Power Mode", isOn: $lowPower)
                         }
-                        .padding(20)
-                        .background(Color(white: 0.1))
-                        .clipShape(RoundedRectangle(cornerRadius: 20))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .appCard()
                     }
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, 100)
+                    .padding(.horizontal, Layout.page)
+                    .padding(.bottom, Layout.bottom)
                 }
+                .scrollIndicators(.hidden)
             }
             .navigationBarHidden(true)
         }
