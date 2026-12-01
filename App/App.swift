@@ -3,6 +3,16 @@ import UIKit
 import WebKit
 import Combine
 
+@main
+struct PaleLampApp: App {
+    @StateObject private var manager = RespringManager()
+    var body: some Scene {
+        WindowGroup {
+            RootView().environmentObject(manager)
+        }
+    }
+}
+
 // MARK: - Layout
 
 enum Layout {
