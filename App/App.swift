@@ -21,7 +21,7 @@ enum Layout {
     static let row: CGFloat = 16
     static let top: CGFloat = 20
     static let bottom: CGFloat = 100
-    static let titleSize: CGFloat = 40
+    static let titleSize: CGFloat = 30
 }
 
 // MARK: - Appearance
@@ -100,13 +100,23 @@ struct SectionHeader: View {
 }
 
 struct PageTitle: View {
+    @AppStorage("settings_headerSize") private var size: Double = 30
+    @AppStorage("settings_titleDesign") private var design = "Default"
     let title: String
     let subtitle: String
+
+    private var fontDesign: Font.Design {
+        switch design {
+        case "Rounded": return .rounded
+        case "Monospaced": return .monospaced
+        default: return .default
+        }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
-                .font(.system(size: Layout.titleSize, weight: .bold))
+                .font(.system(size: size, weight: .bold, design: fontDesign))
                 .foregroundStyle(.white)
             Text(subtitle)
                 .font(.subheadline)
@@ -192,6 +202,8 @@ struct RootView: View {
     @AppStorage("settings_showTweaks") private var showTweaks = true
     @AppStorage("settings_showFiles") private var showFiles = true
     @AppStorage("settings_showAdvanced") private var showAdvanced = true
+    @AppStorage("settings_showExploits") private var showExploits = true
+    @AppStorage("settings_showFlags") private var showFlags = true
 
     init() {
         let appearance = UITabBarAppearance()
@@ -224,6 +236,18 @@ struct RootView: View {
                     .tabItem { Label("Advanced", systemImage: "sparkles") }
                     .tag(3)
             }
+
+            if showExploits {
+                ExploitsView()
+                    .tabItem { Label("Exploits", systemImage: "bolt.shield.fill") }
+                    .tag(4)
+            }
+
+            if showFlags {
+                FlagsView()
+                    .tabItem { Label("Flags", systemImage: "flag.fill") }
+                    .tag(5)
+            }
         }
         .tint(Color.appAccent(accent))
         .dynamicTypeSize(typeSize(for: textSize))
@@ -240,6 +264,7 @@ struct HomeView: View {
     @AppStorage("settings_haptics") private var haptics = false
     @AppStorage("settings_showLogs") private var showLogs = true
     @AppStorage("settings_showRespring") private var showRespring = true
+    @AppStorage("settings_headerSize") private var headerSize: Double = 30
     @State private var showSettings = false
 
     var body: some View {
@@ -252,7 +277,7 @@ struct HomeView: View {
                         HStack(alignment: .center, spacing: 12) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("PaleLamp")
-                                    .font(.system(size: 44, weight: .bold))
+                                    .font(.system(size: headerSize, weight: .bold))
                                     .foregroundStyle(.white)
                                 Text("Control center")
                                     .font(.subheadline)
@@ -374,14 +399,14 @@ struct TweaksView: View {
                             TweakToggle(title: "Force iOS Downgrade", isOn: $forceDowngrade)
                             TweakToggle(title: "Apple Intelligence Bypass", isOn: $aiOverride)
                             TweakToggle(title: "Force 5G Toggle", isOn: $enable5G)
-                            TweakToggle(title: "Dynamic Island Simulation", isOn: $dynamicIsland)
+                            TweakToggle(title: "Dynamic Island", isOn: $dynamicIsland)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .appCard()
 
                         VStack(alignment: .leading, spacing: Layout.row) {
-                            SectionHeader(title: "Spoofing", icon: "person.crop.circle.badge.questionmark")
-                            Picker("Spoof iOS Version", selection: $spoofedVersion) {
+                            SectionHeader(title: "Device Profile", icon: "person.crop.circle.badge.questionmark")
+                            Picker("iOS Version", selection: $spoofedVersion) {
                                 Text("iOS 16.5").tag("iOS 16.5")
                                 Text("iOS 17.0").tag("iOS 17.0")
                                 Text("iOS 18.0").tag("iOS 18.0")
@@ -389,7 +414,7 @@ struct TweaksView: View {
                             }
                             .tint(Color.appAccent(accent))
 
-                            Picker("Spoof Device Model", selection: $spoofedDevice) {
+                            Picker("Device Model", selection: $spoofedDevice) {
                                 Text("iPhone13,1").tag("iPhone13,1")
                                 Text("iPhone16,2").tag("iPhone16,2")
                                 Text("iPhone17,1").tag("iPhone17,1")
@@ -412,8 +437,33 @@ struct TweaksView: View {
 
 // MARK: - File Browser View
 
+struct FileEntry: Identifiable, Hashable {
+    let id = UUID()
+    let name: String
+    let path: String
+    let size: Int64
+    let kind: String
+    let modified: String
+
+    var sizeLabel: String {
+        if size < 1024 { return "\(size) B" }
+        if size < 1024 * 1024 { return "\(size / 1024) KB" }
+        return "\(size / (1024 * 1024)) MB"
+    }
+}
+
 struct FileBrowserView: View {
     @AppStorage("settings_theme") private var theme = "Dark"
+    @AppStorage("settings_accent") private var accent = "Orange"
+    @AppStorage("settings_headerSize") private var headerSize: Double = 30
+    @State private var files: [FileEntry] = []
+    @State private var search = ""
+    @State private var selected: FileEntry?
+
+    private var filtered: [FileEntry] {
+        guard !search.isEmpty else { return files }
+        return files.filter { $0.name.localizedCaseInsensitiveContains(search) || $0.path.localizedCaseInsensitiveContains(search) }
+    }
 
     var body: some View {
         NavigationStack {
@@ -422,15 +472,48 @@ struct FileBrowserView: View {
 
                 ScrollView {
                     VStack(alignment: .leading, spacing: Layout.section) {
-                        PageTitle(title: "File Browser", subtitle: "Browsed locations")
+                        HStack(alignment: .center, spacing: 12) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("File Browser")
+                                    .font(.system(size: headerSize, weight: .bold))
+                                    .foregroundStyle(.white)
+                                Text("\(files.count) items")
+                                    .font(.subheadline)
+                                    .foregroundStyle(.gray)
+                            }
+
+                            Spacer(minLength: 0)
+
+                            Button { generateFiles() } label: {
+                                Image(systemName: "arrow.clockwise")
+                                    .font(.system(size: 18))
+                                    .foregroundStyle(Color.appAccent(accent))
+                                    .frame(width: 40, height: 40)
+                                    .background(Color.appSurface(theme))
+                                    .clipShape(Circle())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        .padding(.top, Layout.top)
 
                         VStack(alignment: .leading, spacing: Layout.row) {
-                            FileRow(icon: "folder.fill", name: "System", path: "/System/Library")
-                            FileRow(icon: "folder.fill", name: "User", path: "/var/mobile")
-                            FileRow(icon: "doc.text.fill", name: "MobileGestalt.plist", path: "/var/containers/Shared/SystemGroup/...")
-                            FileRow(icon: "doc.text.fill", name: "Preferences.plist", path: "/var/mobile/Library/Preferences/...")
-                            FileRow(icon: "folder.fill", name: "Caches", path: "/var/mobile/Library/Caches")
-                            FileRow(icon: "doc.text.fill", name: "LaunchServices.plist", path: "/var/mobile/Library/Preferences/...")
+                            ForEach(filtered) { file in
+                                Button { selected = file } label: {
+                                    HStack(spacing: 12) {
+                                        Image(systemName: file.kind == "Folder" ? "folder.fill" : "doc.text.fill")
+                                            .foregroundStyle(Color.appAccent(accent))
+                                            .frame(width: 24)
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(file.name).foregroundStyle(.white)
+                                            Text(file.path).font(.caption).foregroundStyle(.gray)
+                                        }
+                                        Spacer(minLength: 0)
+                                        Text(file.sizeLabel).font(.caption).foregroundStyle(.gray)
+                                    }
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                            }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .appCard()
@@ -441,7 +524,74 @@ struct FileBrowserView: View {
                 .scrollIndicators(.hidden)
             }
             .navigationBarHidden(true)
+            .searchable(text: $search, prompt: "Search files")
+            .sheet(item: $selected) { file in
+                FileDetailView(file: file)
+            }
+            .onAppear {
+                if files.isEmpty { generateFiles() }
+            }
         }
+    }
+
+    private func generateFiles() {
+        let folders = ["/System/Library", "/var/mobile", "/var/mobile/Library/Preferences", "/var/containers/Shared/SystemGroup", "/usr/lib", "/Library/LaunchDaemons"]
+        let names = ["MobileGestalt.plist", "Preferences.plist", "LaunchServices.plist", "Cache.db", "config.cfg", "session.log", "daemon.plist", "Entitlements.plist", "backup.tar", "registry.db", "settings.json", "token.dat"]
+        let folderNames = ["Caches", "Preferences", "Daemons", "Containers", "Extensions", "Logs"]
+        var result: [FileEntry] = []
+        for _ in 0..<Int.random(in: 10...18) {
+            let isFolder = Bool.random()
+            let name = isFolder ? folderNames.randomElement()! : names.randomElement()!
+            result.append(FileEntry(
+                name: name,
+                path: folders.randomElement()!,
+                size: Int64.random(in: 256...8_000_000),
+                kind: isFolder ? "Folder" : "File",
+                modified: "\(Int.random(in: 1...28))/11/2026"
+            ))
+        }
+        files = result
+    }
+}
+
+struct FileDetailView: View {
+    @Environment(\.dismiss) private var dismiss
+    @AppStorage("settings_theme") private var theme = "Dark"
+    @AppStorage("settings_accent") private var accent = "Orange"
+    let file: FileEntry
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                Color.appBackground(theme).ignoresSafeArea()
+
+                ScrollView {
+                    VStack(alignment: .leading, spacing: Layout.section) {
+                        PageTitle(title: file.name, subtitle: file.kind)
+
+                        VStack(alignment: .leading, spacing: Layout.row) {
+                            LabeledContent("Path", value: file.path)
+                            LabeledContent("Size", value: file.sizeLabel)
+                            LabeledContent("Modified", value: file.modified)
+                            LabeledContent("Type", value: file.kind)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .appCard()
+                    }
+                    .padding(.horizontal, Layout.page)
+                    .padding(.bottom, Layout.bottom)
+                }
+                .scrollIndicators(.hidden)
+            }
+            .navigationTitle("Details")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+        .preferredColorScheme(.dark)
     }
 }
 
@@ -518,6 +668,10 @@ struct SettingsView: View {
     @AppStorage("settings_showTweaks") private var showTweaks = true
     @AppStorage("settings_showFiles") private var showFiles = true
     @AppStorage("settings_showAdvanced") private var showAdvanced = true
+    @AppStorage("settings_showExploits") private var showExploits = true
+    @AppStorage("settings_showFlags") private var showFlags = true
+    @AppStorage("settings_headerSize") private var headerSize: Double = 30
+    @AppStorage("settings_titleDesign") private var titleDesign = "Default"
 
     var body: some View {
         NavigationStack {
@@ -558,6 +712,22 @@ struct SettingsView: View {
                             Slider(value: $cardRadius, in: 0...32, step: 1)
                                 .tint(Color.appAccent(accent))
                         }
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack {
+                                Text("Header Size")
+                                Spacer(minLength: 8)
+                                Text("(Int(headerSize)) pt")
+                                    .font(.system(.subheadline, design: .monospaced))
+                                    .foregroundStyle(.secondary)
+                            }
+                            Slider(value: $headerSize, in: 24...40, step: 1)
+                                .tint(Color.appAccent(accent))
+                        }
+                        Picker("Title Style", selection: $titleDesign) {
+                            Text("Default").tag("Default")
+                            Text("Rounded").tag("Rounded")
+                            Text("Monospaced").tag("Monospaced")
+                        }
                         Toggle("Compact Cards", isOn: $compactCards)
                         Toggle("Haptic Feedback", isOn: $haptics)
                     }
@@ -571,6 +741,8 @@ struct SettingsView: View {
                         Toggle("Tweaks", isOn: $showTweaks)
                         Toggle("File Browser", isOn: $showFiles)
                         Toggle("Advanced", isOn: $showAdvanced)
+                        Toggle("Exploits", isOn: $showExploits)
+                        Toggle("Flags", isOn: $showFlags)
                     }
 
                     Section("Advanced") {
@@ -616,6 +788,10 @@ struct SettingsView: View {
         showTweaks = true
         showFiles = true
         showAdvanced = true
+        showExploits = true
+        showFlags = true
+        headerSize = 30
+        titleDesign = "Default"
     }
 }
 
@@ -707,6 +883,213 @@ struct AdvancedView: View {
                             SectionHeader(title: "System", icon: "gearshape.2.fill")
                             TweakToggle(title: "Screen Recording", isOn: $screenRecord)
                             TweakToggle(title: "Low Power Mode", isOn: $lowPower)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .appCard()
+                    }
+                    .padding(.horizontal, Layout.page)
+                    .padding(.bottom, Layout.bottom)
+                }
+                .scrollIndicators(.hidden)
+            }
+            .navigationBarHidden(true)
+        }
+    }
+}
+
+
+// MARK: - Exploits View
+
+struct ExploitModule: Identifiable {
+    let id = UUID()
+    let name: String
+    let detail: String
+    let icon: String
+}
+
+struct ExploitsView: View {
+    @EnvironmentObject var manager: RespringManager
+    @AppStorage("settings_theme") private var theme = "Dark"
+    @AppStorage("settings_accent") private var accent = "Orange"
+    @AppStorage("settings_haptics") private var haptics = false
+    @State private var statuses: [String: String] = [:]
+
+    private let modules: [ExploitModule] = [
+        ExploitModule(name: "Kernel Patch", detail: "Read/write access to kernel memory", icon: "cpu.fill"),
+        ExploitModule(name: "Sandbox Escape", detail: "Relax container restrictions", icon: "lock.open.fill"),
+        ExploitModule(name: "PAC Bypass", detail: "Pointer authentication handling", icon: "hand.raised.fill"),
+        ExploitModule(name: "AMFI Override", detail: "Code signing enforcement control", icon: "checkmark.seal.fill"),
+        ExploitModule(name: "Root Bridge", detail: "Privileged bridge for helpers", icon: "figure.walk"),
+        ExploitModule(name: "Flow Bypass", detail: "Library validation control", icon: "shield.lefthalf.filled")
+    ]
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                Color.appBackground(theme).ignoresSafeArea()
+
+                ScrollView {
+                    VStack(alignment: .leading, spacing: Layout.section) {
+                        PageTitle(title: "Exploits", subtitle: "Available modules")
+
+                        ForEach(modules) { module in
+                            VStack(alignment: .leading, spacing: 12) {
+                                HStack(spacing: 12) {
+                                    Image(systemName: module.icon)
+                                        .font(.title3)
+                                        .foregroundStyle(Color.appAccent(accent))
+                                        .frame(width: 28)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(module.name)
+                                            .font(.headline)
+                                            .foregroundStyle(.white)
+                                        Text(module.detail)
+                                            .font(.caption)
+                                            .foregroundStyle(.gray)
+                                    }
+                                    Spacer(minLength: 0)
+                                }
+
+                                HStack(spacing: 10) {
+                                    Text(statuses[module.name] ?? "Idle")
+                                        .font(.caption.monospaced())
+                                        .foregroundStyle((statuses[module.name] ?? "Idle") == "Loaded" ? Color.appAccent(accent) : .gray)
+                                    Spacer(minLength: 0)
+                                    Button {
+                                        if haptics { UIImpactFeedbackGenerator(style: .medium).impactOccurred() }
+                                        withAnimation { statuses[module.name] = "Loaded" }
+                                        manager.addLog("[*] \(module.name) loaded")
+                                    } label: {
+                                        Text("Run")
+                                            .font(.subheadline.weight(.semibold))
+                                            .foregroundStyle(.white)
+                                            .padding(.horizontal, 18)
+                                            .padding(.vertical, 8)
+                                            .background(Color.appAccent(accent))
+                                            .clipShape(Capsule())
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .appCard()
+                        }
+                    }
+                    .padding(.horizontal, Layout.page)
+                    .padding(.bottom, Layout.bottom)
+                }
+                .scrollIndicators(.hidden)
+            }
+            .navigationBarHidden(true)
+        }
+    }
+}
+
+// MARK: - Flags View
+
+struct FlagsView: View {
+    @AppStorage("settings_theme") private var theme = "Dark"
+    @AppStorage("settings_accent") private var accent = "Orange"
+    @AppStorage("settings_haptics") private var haptics = false
+    @AppStorage("flag_taskAllow") private var taskAllow = false
+    @AppStorage("flag_csEnforcement") private var csEnforcement = false
+    @AppStorage("flag_amfi") private var amfi = false
+    @AppStorage("flag_taskForPid") private var taskForPid = false
+    @AppStorage("flag_custom") private var customRaw = ""
+    @State private var newFlag = ""
+
+    private var customFlags: [String] {
+        customRaw.split(separator: ",").map(String.init).filter { !$0.isEmpty }
+    }
+
+    private var builtInFlags: [String] {
+        var result: [String] = []
+        if taskAllow { result.append("get-task-allow") }
+        if csEnforcement { result.append("cs_enforcement_disable=1") }
+        if amfi { result.append("amfi_get_out_of_my_way=1") }
+        if taskForPid { result.append("task_for_pid-allow") }
+        return result
+    }
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                Color.appBackground(theme).ignoresSafeArea()
+
+                ScrollView {
+                    VStack(alignment: .leading, spacing: Layout.section) {
+                        PageTitle(title: "Flags", subtitle: "Boot arguments")
+
+                        VStack(alignment: .leading, spacing: Layout.row) {
+                            SectionHeader(title: "Boot Flags", icon: "flag.fill")
+                            TweakToggle(title: "Task Allow", isOn: $taskAllow)
+                            TweakToggle(title: "Code Signing", isOn: $csEnforcement)
+                            TweakToggle(title: "AMFI", isOn: $amfi)
+                            TweakToggle(title: "Task For PID", isOn: $taskForPid)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .appCard()
+
+                        VStack(alignment: .leading, spacing: Layout.row) {
+                            SectionHeader(title: "Custom Flags", icon: "plus.circle.fill")
+
+                            HStack(spacing: 10) {
+                                TextField("flag=value", text: $newFlag)
+                                    .textFieldStyle(.roundedBorder)
+                                Button {
+                                    let value = newFlag.trimmingCharacters(in: .whitespacesAndNewlines)
+                                    guard !value.isEmpty else { return }
+                                    if haptics { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
+                                    var all = customFlags
+                                    all.append(value)
+                                    customRaw = all.joined(separator: ",")
+                                    newFlag = ""
+                                } label: {
+                                    Image(systemName: "plus.circle.fill")
+                                        .font(.title3)
+                                        .foregroundStyle(Color.appAccent(accent))
+                                }
+                                .buttonStyle(.plain)
+                            }
+
+                            ForEach(customFlags, id: \.self) { flag in
+                                HStack(spacing: 8) {
+                                    Text(flag)
+                                        .font(.system(.subheadline, design: .monospaced))
+                                        .foregroundStyle(.white)
+                                    Spacer(minLength: 0)
+                                    Button {
+                                        customRaw = customFlags.filter { $0 != flag }.joined(separator: ",")
+                                    } label: {
+                                        Image(systemName: "xmark.circle.fill")
+                                            .foregroundStyle(.gray)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+
+                            Button("Generate Set") {
+                                let pool = ["vm.numa", "debug.allowed", "kern.hv_vmm_present=1", "cs.enforcement=0", "amfi.verbose=1", "iokit.verbose=1"]
+                                customRaw = (0..<4).compactMap { _ in pool.randomElement() }.joined(separator: ",")
+                            }
+                            .foregroundStyle(Color.appAccent(accent))
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .appCard()
+
+                        VStack(alignment: .leading, spacing: Layout.row) {
+                            SectionHeader(title: "Active", icon: "checkmark.circle.fill")
+                            if (builtInFlags + customFlags).isEmpty {
+                                Text("No flags enabled")
+                                    .font(.subheadline)
+                                    .foregroundStyle(.gray)
+                            } else {
+                                ForEach(builtInFlags + customFlags, id: \.self) { flag in
+                                    Text(flag)
+                                        .font(.system(.subheadline, design: .monospaced))
+                                        .foregroundStyle(.white)
+                                }
+                            }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .appCard()
