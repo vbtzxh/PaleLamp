@@ -216,7 +216,7 @@ struct RootView: View {
 
     var body: some View {
         TabView(selection: $selectedTab) {
-            HomeView()
+            HomeView(selectedTab: $selectedTab)
                 .tabItem { Label("Home", systemImage: "house.fill") }
                 .tag(0)
 
@@ -258,8 +258,34 @@ struct RootView: View {
 
 // MARK: - Home View
 
+struct QuickActionButton: View {
+    @AppStorage("settings_theme") private var theme = "Dark"
+    @AppStorage("settings_accent") private var accent = "Orange"
+    let title: String
+    let icon: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 8) {
+                Image(systemName: icon)
+                    .font(.title2)
+                Text(title)
+                    .font(.caption)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 14)
+            .background(Color.appSurface(theme))
+            .clipShape(RoundedRectangle(cornerRadius: 14))
+            .foregroundStyle(Color.appAccent(accent))
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 struct HomeView: View {
     @EnvironmentObject var manager: RespringManager
+    @Binding var selectedTab: Int
     @AppStorage("settings_theme") private var theme = "Dark"
     @AppStorage("settings_accent") private var accent = "Orange"
     @AppStorage("settings_haptics") private var haptics = false
@@ -268,6 +294,18 @@ struct HomeView: View {
     @AppStorage("settings_headerSize") private var headerSize: Double = 30
     @AppStorage("settings_headerOffset") private var headerOffset: Double = 20
     @State private var showSettings = false
+    @State private var logFilter = ""
+    @State private var started = Date()
+
+    private var filteredLogs: [String] {
+        guard !logFilter.isEmpty else { return manager.logs }
+        return manager.logs.filter { $0.localizedCaseInsensitiveContains(logFilter) }
+    }
+
+    private func elapsed(to date: Date) -> String {
+        let seconds = max(0, Int(date.timeIntervalSince(started)))
+        return String(format: "%02d:%02d:%02d", seconds / 3600, (seconds / 60) % 60, seconds % 60)
+    }
 
     var body: some View {
         NavigationStack {
@@ -285,9 +323,7 @@ struct HomeView: View {
                                     .font(.subheadline)
                                     .foregroundStyle(.gray)
                             }
-
                             Spacer(minLength: 0)
-
                             Button {
                                 if haptics { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
                                 showSettings = true
@@ -303,13 +339,53 @@ struct HomeView: View {
                         }
                         .padding(.top, headerOffset)
 
+                        VStack(alignment: .leading, spacing: Layout.row) {
+                            SectionHeader(title: "Session", icon: "waveform.path.ecg")
+                            HStack(spacing: 12) {
+                                VStack(spacing: 4) {
+                                    Text("\(manager.logs.count)").font(.title2.bold()).foregroundStyle(.white)
+                                    Text("Logs").font(.caption).foregroundStyle(.gray)
+                                }
+                                .frame(maxWidth: .infinity)
+                                VStack(spacing: 4) {
+                                    Text("\(selectedTab + 1)").font(.title2.bold()).foregroundStyle(.white)
+                                    Text("Tab").font(.caption).foregroundStyle(.gray)
+                                }
+                                .frame(maxWidth: .infinity)
+                                TimelineView(.periodic(from: .now, by: 1)) { context in
+                                    VStack(spacing: 4) {
+                                        Text(elapsed(to: context.date))
+                                            .font(.system(.subheadline, design: .monospaced))
+                                            .foregroundStyle(.white)
+                                        Text("Uptime").font(.caption).foregroundStyle(.gray)
+                                    }
+                                    .frame(maxWidth: .infinity)
+                                }
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .appCard()
+
+                        VStack(alignment: .leading, spacing: Layout.row) {
+                            SectionHeader(title: "Quick Actions", icon: "square.grid.2x2.fill")
+                            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                                QuickActionButton(title: "Tweaks", icon: "wrench.and.screwdriver.fill") { selectedTab = 1 }
+                                QuickActionButton(title: "Files", icon: "folder.fill") { selectedTab = 2 }
+                                QuickActionButton(title: "Exploits", icon: "bolt.shield.fill") { selectedTab = 4 }
+                                QuickActionButton(title: "Flags", icon: "flag.fill") { selectedTab = 5 }
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .appCard()
+
                         if showLogs {
                             VStack(alignment: .leading, spacing: Layout.row) {
                                 SectionHeader(title: "Logs", icon: "terminal.fill")
-
+                                TextField("Filter logs", text: $logFilter)
+                                    .textFieldStyle(.roundedBorder)
                                 ScrollView {
                                     VStack(alignment: .leading, spacing: 4) {
-                                        ForEach(manager.logs, id: \.self) { log in
+                                        ForEach(filteredLogs, id: \.self) { log in
                                             Text(log)
                                                 .font(.system(size: 12, design: .monospaced))
                                                 .foregroundStyle(log.contains("[!]") ? .red : (log.contains("(wq)") ? .gray : .white))
@@ -317,7 +393,13 @@ struct HomeView: View {
                                     }
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                 }
-                                .frame(height: 200)
+                                .frame(height: 180)
+                                HStack(spacing: 10) {
+                                    Button("Clear") { manager.logs.removeAll() }
+                                        .foregroundStyle(Color.appAccent(accent))
+                                    Button("Copy") { UIPasteboard.general.string = manager.logs.joined(separator: "\n") }
+                                        .foregroundStyle(Color.appAccent(accent))
+                                }
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .appCard()
@@ -326,7 +408,6 @@ struct HomeView: View {
                         if showRespring {
                             VStack(alignment: .leading, spacing: Layout.row) {
                                 SectionHeader(title: "Actions", icon: "gearshape.fill")
-
                                 Button {
                                     if haptics { UIImpactFeedbackGenerator(style: .medium).impactOccurred() }
                                     manager.triggerRespring()
@@ -369,28 +450,93 @@ struct TweaksView: View {
     @AppStorage("tweak_animSpeed") private var animSpeed: Double = 1.0
     @AppStorage("tweak_blurIntensity") private var blurIntensity: Double = 50.0
     @AppStorage("tweak_cornerRadius") private var cornerRadius: Double = 20.0
+    @AppStorage("tweak_brightness") private var brightness: Double = 75.0
+    @AppStorage("tweak_fontScale") private var fontScale: Double = 1.0
+    @AppStorage("tweak_hapticStrength") private var hapticStrength: Double = 50.0
+    @AppStorage("tweak_volumeStep") private var volumeStep: Double = 5.0
+    @AppStorage("tweak_animationCurve") private var animationCurve: Double = 5.0
+    @AppStorage("tweak_opacity") private var opacity: Double = 100.0
     @AppStorage("tweak_forceUpgrade") private var forceUpgrade = false
     @AppStorage("tweak_forceDowngrade") private var forceDowngrade = false
     @AppStorage("tweak_aiOverride") private var aiOverride = false
     @AppStorage("tweak_5GOverride") private var enable5G = false
     @AppStorage("tweak_dynamicIsland") private var dynamicIsland = false
+    @AppStorage("tweak_reduceMotion") private var reduceMotion = false
+    @AppStorage("tweak_darkLock") private var darkLock = false
+    @AppStorage("tweak_disableGestures") private var disableGestures = false
+    @AppStorage("tweak_forceRotate") private var forceRotate = false
+    @AppStorage("tweak_hideBattery") private var hideBattery = false
+    @AppStorage("tweak_showTouches") private var showTouches = false
     @AppStorage("tweak_iosVersion") private var spoofedVersion = "iOS 18.0"
     @AppStorage("tweak_deviceModel") private var spoofedDevice = "iPhone17,1"
+    @AppStorage("tweak_preset") private var preset = "Balanced"
+
+    private func applyPreset(_ name: String) {
+        switch name {
+        case "Pro":
+            animSpeed = 1.5; blurIntensity = 80; cornerRadius = 26; brightness = 90
+            fontScale = 1.1; hapticStrength = 80; volumeStep = 8; animationCurve = 8; opacity = 100
+            reduceMotion = false; darkLock = true; disableGestures = false; forceRotate = false; hideBattery = false; showTouches = false
+        case "Compact":
+            animSpeed = 0.6; blurIntensity = 20; cornerRadius = 10; brightness = 65
+            fontScale = 0.9; hapticStrength = 20; volumeStep = 3; animationCurve = 2; opacity = 95
+            reduceMotion = true; darkLock = true; disableGestures = true; forceRotate = false; hideBattery = true; showTouches = false
+        default:
+            animSpeed = 1.0; blurIntensity = 50; cornerRadius = 20; brightness = 75
+            fontScale = 1.0; hapticStrength = 50; volumeStep = 5; animationCurve = 5; opacity = 100
+            reduceMotion = false; darkLock = false; disableGestures = false; forceRotate = false; hideBattery = false; showTouches = false
+        }
+    }
+
+    private func randomizeTweaks() {
+        animSpeed = Double.random(in: 0.5...2.0)
+        blurIntensity = Double.random(in: 0...100)
+        cornerRadius = Double.random(in: 0...40)
+        brightness = Double.random(in: 30...100)
+        fontScale = Double.random(in: 0.8...1.4)
+        hapticStrength = Double.random(in: 0...100)
+        animationCurve = Double.random(in: 0...10)
+        forceRotate = Bool.random()
+        showTouches = Bool.random()
+    }
 
     var body: some View {
         NavigationStack {
             ZStack {
                 Color.appBackground(theme).ignoresSafeArea()
-
                 ScrollView {
                     VStack(alignment: .leading, spacing: Layout.section) {
                         PageTitle(title: "Tweaks", subtitle: "System parameters")
 
                         VStack(alignment: .leading, spacing: Layout.row) {
-                            SectionHeader(title: "System Sliders", icon: "slider.horizontal.3")
+                            SectionHeader(title: "Presets", icon: "slider.horizontal.3")
+                            Picker("Preset", selection: $preset) {
+                                Text("Balanced").tag("Balanced")
+                                Text("Pro").tag("Pro")
+                                Text("Compact").tag("Compact")
+                            }
+                            .tint(Color.appAccent(accent))
+                            .onChange(of: preset) { newValue in applyPreset(newValue) }
+                            HStack(spacing: 10) {
+                                Button("Randomize") { randomizeTweaks() }
+                                Button("Reset") { preset = "Balanced"; applyPreset("Balanced") }
+                            }
+                            .foregroundStyle(Color.appAccent(accent))
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .appCard()
+
+                        VStack(alignment: .leading, spacing: Layout.row) {
+                            SectionHeader(title: "System Sliders", icon: "slider.vertical.3")
                             TweakSlider(title: "Animation Speed", value: $animSpeed, range: 0.1...2.0, unit: "x")
                             TweakSlider(title: "UI Blur Intensity", value: $blurIntensity, range: 0...100, unit: "%")
                             TweakSlider(title: "Corner Radius", value: $cornerRadius, range: 0...50, unit: "pt")
+                            TweakSlider(title: "Brightness", value: $brightness, range: 0...100, unit: "%")
+                            TweakSlider(title: "Font Scale", value: $fontScale, range: 0.8...1.5, unit: "x")
+                            TweakSlider(title: "Haptic Strength", value: $hapticStrength, range: 0...100, unit: "%")
+                            TweakSlider(title: "Volume Step", value: $volumeStep, range: 1...20, unit: " st")
+                            TweakSlider(title: "Animation Curve", value: $animationCurve, range: 0...10, unit: "")
+                            TweakSlider(title: "UI Opacity", value: $opacity, range: 0...100, unit: "%")
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .appCard()
@@ -402,6 +548,12 @@ struct TweaksView: View {
                             TweakToggle(title: "Apple Intelligence Bypass", isOn: $aiOverride)
                             TweakToggle(title: "Force 5G Toggle", isOn: $enable5G)
                             TweakToggle(title: "Dynamic Island", isOn: $dynamicIsland)
+                            TweakToggle(title: "Reduce Motion", isOn: $reduceMotion)
+                            TweakToggle(title: "Dark Mode Lock", isOn: $darkLock)
+                            TweakToggle(title: "Disable Gestures", isOn: $disableGestures)
+                            TweakToggle(title: "Force Rotate", isOn: $forceRotate)
+                            TweakToggle(title: "Hide Battery", isOn: $hideBattery)
+                            TweakToggle(title: "Show Touches", isOn: $showTouches)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .appCard()
@@ -415,7 +567,6 @@ struct TweaksView: View {
                                 Text("iOS 27.0").tag("iOS 27.0")
                             }
                             .tint(Color.appAccent(accent))
-
                             Picker("Device Model", selection: $spoofedDevice) {
                                 Text("iPhone13,1").tag("iPhone13,1")
                                 Text("iPhone16,2").tag("iPhone16,2")
@@ -423,6 +574,26 @@ struct TweaksView: View {
                                 Text("iPad16,3").tag("iPad16,3")
                             }
                             .tint(Color.appAccent(accent))
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .appCard()
+
+                        VStack(alignment: .leading, spacing: Layout.row) {
+                            SectionHeader(title: "Live Preview", icon: "eye.fill")
+                            HStack {
+                                Text("Animation").foregroundStyle(.gray)
+                                Spacer(minLength: 8)
+                                Text("\(String(format: "%.1f", animSpeed))x · \(String(format: "%.0f", blurIntensity))% blur")
+                                    .font(.system(.subheadline, design: .monospaced))
+                                    .foregroundStyle(Color.appAccent(accent))
+                            }
+                            HStack {
+                                Text("Display").foregroundStyle(.gray)
+                                Spacer(minLength: 8)
+                                Text("\(String(format: "%.0f", brightness))% · \(String(format: "%.1f", fontScale))x text")
+                                    .font(.system(.subheadline, design: .monospaced))
+                                    .foregroundStyle(Color.appAccent(accent))
+                            }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .appCard()
@@ -441,7 +612,7 @@ struct TweaksView: View {
 
 struct FileEntry: Identifiable, Hashable {
     let id = UUID()
-    let name: String
+    var name: String
     let path: String
     let size: Int64
     let kind: String
@@ -461,18 +632,28 @@ struct FileBrowserView: View {
     @AppStorage("settings_headerOffset") private var headerOffset: Double = 20
     @State private var files: [FileEntry] = []
     @State private var search = ""
+    @State private var sort = "Name"
+    @State private var kind = "All"
     @State private var selected: FileEntry?
 
     private var filtered: [FileEntry] {
-        guard !search.isEmpty else { return files }
-        return files.filter { $0.name.localizedCaseInsensitiveContains(search) || $0.path.localizedCaseInsensitiveContains(search) }
+        var result = files
+        if !search.isEmpty {
+            result = result.filter { $0.name.localizedCaseInsensitiveContains(search) || $0.path.localizedCaseInsensitiveContains(search) }
+        }
+        if kind == "Files" { result = result.filter { $0.kind == "File" } }
+        if kind == "Folders" { result = result.filter { $0.kind == "Folder" } }
+        switch sort {
+        case "Size": return result.sorted { $0.size > $1.size }
+        case "Date": return result.sorted { $0.modified > $1.modified }
+        default: return result.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        }
     }
 
     var body: some View {
         NavigationStack {
             ZStack {
                 Color.appBackground(theme).ignoresSafeArea()
-
                 ScrollView {
                     VStack(alignment: .leading, spacing: Layout.section) {
                         HStack(alignment: .center, spacing: 12) {
@@ -480,13 +661,11 @@ struct FileBrowserView: View {
                                 Text("File Browser")
                                     .font(.system(size: headerSize, weight: .bold))
                                     .foregroundStyle(.white)
-                                Text("\(files.count) items")
+                                Text("\(files.count) items · \(files.filter { $0.kind == "Folder" }.count) folders")
                                     .font(.subheadline)
                                     .foregroundStyle(.gray)
                             }
-
                             Spacer(minLength: 0)
-
                             Button { generateFiles() } label: {
                                 Image(systemName: "arrow.clockwise")
                                     .font(.system(size: 18))
@@ -500,6 +679,30 @@ struct FileBrowserView: View {
                         .padding(.top, headerOffset)
 
                         VStack(alignment: .leading, spacing: Layout.row) {
+                            SectionHeader(title: "Tools", icon: "slider.horizontal.3")
+                            Picker("Sort", selection: $sort) {
+                                Text("Name").tag("Name")
+                                Text("Size").tag("Size")
+                                Text("Date").tag("Date")
+                            }
+                            .tint(Color.appAccent(accent))
+                            Picker("Kind", selection: $kind) {
+                                Text("All").tag("All")
+                                Text("Files").tag("Files")
+                                Text("Folders").tag("Folders")
+                            }
+                            .tint(Color.appAccent(accent))
+                            HStack(spacing: 10) {
+                                Button("Add File") { addFile() }
+                                Button("Refresh") { generateFiles() }
+                            }
+                            .foregroundStyle(Color.appAccent(accent))
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .appCard()
+
+                        VStack(alignment: .leading, spacing: Layout.row) {
+                            SectionHeader(title: "Contents", icon: "folder.fill")
                             ForEach(filtered) { file in
                                 Button { selected = file } label: {
                                     HStack(spacing: 12) {
@@ -529,7 +732,11 @@ struct FileBrowserView: View {
             .navigationBarHidden(true)
             .searchable(text: $search, prompt: "Search files")
             .sheet(item: $selected) { file in
-                FileDetailView(file: file)
+                FileDetailView(
+                    file: file,
+                    onDelete: { deleteFile($0) },
+                    onRename: { renameFile($0, to: $1) }
+                )
             }
             .onAppear {
                 if files.isEmpty { generateFiles() }
@@ -555,6 +762,26 @@ struct FileBrowserView: View {
         }
         files = result
     }
+
+    private func addFile() {
+        let names = ["notes.txt", "cache.db", "profile.plist", "session.log", "config.json"]
+        files.append(FileEntry(
+            name: names.randomElement()!,
+            path: "/var/mobile/Documents",
+            size: Int64.random(in: 128...50_000),
+            kind: "File",
+            modified: "04/12/2026"
+        ))
+    }
+
+    private func deleteFile(_ file: FileEntry) {
+        files.removeAll { $0.id == file.id }
+    }
+
+    private func renameFile(_ file: FileEntry, to name: String) {
+        guard let index = files.firstIndex(where: { $0.id == file.id }) else { return }
+        files[index].name = name
+    }
 }
 
 struct FileDetailView: View {
@@ -562,21 +789,46 @@ struct FileDetailView: View {
     @AppStorage("settings_theme") private var theme = "Dark"
     @AppStorage("settings_accent") private var accent = "Orange"
     let file: FileEntry
+    let onDelete: (FileEntry) -> Void
+    let onRename: (FileEntry, String) -> Void
+    @State private var newName = ""
+    @State private var editing = false
 
     var body: some View {
         NavigationStack {
             ZStack {
                 Color.appBackground(theme).ignoresSafeArea()
-
                 ScrollView {
                     VStack(alignment: .leading, spacing: Layout.section) {
                         PageTitle(title: file.name, subtitle: file.kind)
-
                         VStack(alignment: .leading, spacing: Layout.row) {
                             LabeledContent("Path", value: file.path)
                             LabeledContent("Size", value: file.sizeLabel)
                             LabeledContent("Modified", value: file.modified)
                             LabeledContent("Type", value: file.kind)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .appCard()
+                        VStack(alignment: .leading, spacing: Layout.row) {
+                            SectionHeader(title: "Edit", icon: "pencil")
+                            if editing {
+                                TextField("New name", text: $newName)
+                                    .textFieldStyle(.roundedBorder)
+                                Button("Save") {
+                                    if !newName.isEmpty { onRename(file, newName) }
+                                    editing = false
+                                }
+                                .foregroundStyle(Color.appAccent(accent))
+                            } else {
+                                HStack(spacing: 10) {
+                                    Button("Rename") {
+                                        newName = file.name
+                                        editing = true
+                                    }
+                                    Button("Delete") { onDelete(file); dismiss() }
+                                }
+                                .foregroundStyle(Color.appAccent(accent))
+                            }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .appCard()
@@ -830,30 +1082,57 @@ struct AdvancedView: View {
     @AppStorage("adv_screenRecord") private var screenRecord = false
     @AppStorage("adv_lowPower") private var lowPower = false
     @AppStorage("adv_profile") private var profile = "Balanced"
+    @AppStorage("adv_airplane") private var airplane = false
+    @AppStorage("adv_hotspot") private var hotspot = false
+    @AppStorage("adv_nfc") private var nfc = false
+    @AppStorage("adv_flashlight") private var flashlight = false
+    @AppStorage("adv_silent") private var silent = false
+    @AppStorage("adv_orientationLock") private var orientationLock = false
+    @AppStorage("adv_timeout") private var timeout: Double = 30.0
+    @AppStorage("adv_cacheSize") private var cacheSize: Double = 128.0
+    @AppStorage("adv_cpuLimit") private var cpuLimit: Double = 80.0
 
     private var activeCount: Int {
-        [perfMode, batterySaver, gpuBoost, trueTone, hideHomeBar, spatialAudio, wifiBoost, bluetoothBoost, screenRecord, lowPower].filter { $0 }.count
+        [perfMode, batterySaver, gpuBoost, trueTone, hideHomeBar, spatialAudio, wifiBoost, bluetoothBoost, screenRecord, lowPower, airplane, hotspot, nfc, flashlight, silent, orientationLock].filter { $0 }.count
+    }
+
+    private func applyProfile(_ name: String) {
+        switch name {
+        case "Power Saver":
+            perfMode = false; batterySaver = true; gpuBoost = false; refreshRate = 30
+            brightness = 50; timeout = 15; cpuLimit = 50; lowPower = true
+        case "Performance":
+            perfMode = true; batterySaver = false; gpuBoost = true; refreshRate = 120
+            brightness = 100; timeout = 120; cpuLimit = 100; lowPower = false
+        default:
+            perfMode = false; batterySaver = false; gpuBoost = false; refreshRate = 60
+            brightness = 75; timeout = 30; cpuLimit = 80; lowPower = false
+        }
+    }
+
+    private func resetAdvanced() {
+        profile = "Balanced"
+        applyProfile("Balanced")
+        trueTone = false; hideHomeBar = false; spatialAudio = false
+        wifiBoost = false; bluetoothBoost = false; screenRecord = false
+        airplane = false; hotspot = false; nfc = false; flashlight = false
+        silent = false; orientationLock = false; cacheSize = 128; volumeBoost = 100
     }
 
     var body: some View {
         NavigationStack {
             ZStack {
                 Color.appBackground(theme).ignoresSafeArea()
-
                 ScrollView {
                     VStack(alignment: .leading, spacing: Layout.section) {
                         PageTitle(title: "Advanced", subtitle: "System modules")
-
                         HStack(spacing: 12) {
                             Image(systemName: "bolt.fill")
                                 .font(.title2)
                                 .foregroundStyle(Color.appAccent(accent))
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("\(activeCount) modules active")
-                                    .foregroundStyle(.white)
-                                Text("PaleLamp engine ready")
-                                    .font(.caption)
-                                    .foregroundStyle(.gray)
+                                Text("\(activeCount) modules active").foregroundStyle(.white)
+                                Text("PaleLamp engine ready").font(.caption).foregroundStyle(.gray)
                             }
                             Spacer(minLength: 0)
                         }
@@ -861,17 +1140,29 @@ struct AdvancedView: View {
                         .appCard()
 
                         VStack(alignment: .leading, spacing: Layout.row) {
-                            SectionHeader(title: "Performance", icon: "gauge.high")
-                            TweakToggle(title: "Performance Mode", isOn: $perfMode)
-                            TweakToggle(title: "Battery Saver", isOn: $batterySaver)
-                            TweakToggle(title: "GPU Boost", isOn: $gpuBoost)
-                            TweakSlider(title: "Refresh Rate", value: $refreshRate, range: 30...120, unit: " Hz")
+                            SectionHeader(title: "Profiles", icon: "gauge.high")
                             Picker("Profile", selection: $profile) {
                                 Text("Power Saver").tag("Power Saver")
                                 Text("Balanced").tag("Balanced")
                                 Text("Performance").tag("Performance")
                             }
                             .tint(Color.appAccent(accent))
+                            .onChange(of: profile) { newValue in applyProfile(newValue) }
+                            Button("Reset Advanced") { resetAdvanced() }
+                                .foregroundStyle(Color.appAccent(accent))
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .appCard()
+
+                        VStack(alignment: .leading, spacing: Layout.row) {
+                            SectionHeader(title: "Performance", icon: "cpu.fill")
+                            TweakToggle(title: "Performance Mode", isOn: $perfMode)
+                            TweakToggle(title: "Battery Saver", isOn: $batterySaver)
+                            TweakToggle(title: "GPU Boost", isOn: $gpuBoost)
+                            TweakSlider(title: "Refresh Rate", value: $refreshRate, range: 30...120, unit: " Hz")
+                            TweakSlider(title: "CPU Limit", value: $cpuLimit, range: 20...100, unit: "%")
+                            TweakSlider(title: "Screen Timeout", value: $timeout, range: 10...300, unit: " s")
+                            TweakSlider(title: "Cache Size", value: $cacheSize, range: 32...1024, unit: " MB")
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .appCard()
@@ -883,6 +1174,8 @@ struct AdvancedView: View {
                             TweakToggle(title: "True Tone", isOn: $trueTone)
                             TweakToggle(title: "Hide Home Bar", isOn: $hideHomeBar)
                             TweakToggle(title: "Spatial Audio", isOn: $spatialAudio)
+                            TweakToggle(title: "Silent Mode", isOn: $silent)
+                            TweakToggle(title: "Orientation Lock", isOn: $orientationLock)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .appCard()
@@ -891,6 +1184,9 @@ struct AdvancedView: View {
                             SectionHeader(title: "Connectivity", icon: "antenna.radiowaves.left.and.right")
                             TweakToggle(title: "Wi-Fi Boost", isOn: $wifiBoost)
                             TweakToggle(title: "Bluetooth Boost", isOn: $bluetoothBoost)
+                            TweakToggle(title: "Airplane Mode", isOn: $airplane)
+                            TweakToggle(title: "Hotspot", isOn: $hotspot)
+                            TweakToggle(title: "NFC", isOn: $nfc)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .appCard()
@@ -899,6 +1195,7 @@ struct AdvancedView: View {
                             SectionHeader(title: "System", icon: "gearshape.2.fill")
                             TweakToggle(title: "Screen Recording", isOn: $screenRecord)
                             TweakToggle(title: "Low Power Mode", isOn: $lowPower)
+                            TweakToggle(title: "Flashlight", isOn: $flashlight)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .appCard()
@@ -912,7 +1209,6 @@ struct AdvancedView: View {
         }
     }
 }
-
 
 // MARK: - Exploits View
 
@@ -929,6 +1225,7 @@ struct ExploitsView: View {
     @AppStorage("settings_accent") private var accent = "Orange"
     @AppStorage("settings_haptics") private var haptics = false
     @State private var statuses: [String: String] = [:]
+    @State private var query = ""
 
     private let modules: [ExploitModule] = [
         ExploitModule(name: "Kernel Patch", detail: "Read/write access to kernel memory", icon: "cpu.fill"),
@@ -936,60 +1233,97 @@ struct ExploitsView: View {
         ExploitModule(name: "PAC Bypass", detail: "Pointer authentication handling", icon: "hand.raised.fill"),
         ExploitModule(name: "AMFI Override", detail: "Code signing enforcement control", icon: "checkmark.seal.fill"),
         ExploitModule(name: "Root Bridge", detail: "Privileged bridge for helpers", icon: "figure.walk"),
-        ExploitModule(name: "Flow Bypass", detail: "Library validation control", icon: "shield.lefthalf.filled")
+        ExploitModule(name: "Flow Bypass", detail: "Library validation control", icon: "shield.lefthalf.filled"),
+        ExploitModule(name: "Kernel R/W", detail: "Unsafe memory primitives", icon: "memorychip.fill"),
+        ExploitModule(name: "Entitlements Fix", detail: "Entitlement database patching", icon: "doc.badge.gearshape.fill"),
+        ExploitModule(name: "dyld Shared Cache", detail: "Dynamic linker cache remap", icon: "link.circle.fill"),
+        ExploitModule(name: "Task Swap", detail: "Mach task port exchange", icon: "arrow.left.arrow.right.circle.fill"),
+        ExploitModule(name: "Seatbelt Profile", detail: "Sandbox profile override", icon: "seatbelt.fill")
     ]
+
+    private var filteredModules: [ExploitModule] {
+        guard !query.isEmpty else { return modules }
+        return modules.filter { $0.name.localizedCaseInsensitiveContains(query) || $0.detail.localizedCaseInsensitiveContains(query) }
+    }
+
+    private var loadedCount: Int {
+        modules.filter { statuses[$0.name] == "Loaded" }.count
+    }
 
     var body: some View {
         NavigationStack {
             ZStack {
                 Color.appBackground(theme).ignoresSafeArea()
-
                 ScrollView {
                     VStack(alignment: .leading, spacing: Layout.section) {
                         PageTitle(title: "Exploits", subtitle: "Available modules")
 
-                        ForEach(modules) { module in
-                            VStack(alignment: .leading, spacing: 12) {
-                                HStack(spacing: 12) {
-                                    Image(systemName: module.icon)
-                                        .font(.title3)
+                        VStack(alignment: .leading, spacing: Layout.row) {
+                            SectionHeader(title: "Overview", icon: "chart.bar.fill")
+                            HStack(spacing: 12) {
+                                VStack(spacing: 4) {
+                                    Text("\(loadedCount)").font(.title2.bold()).foregroundStyle(.white)
+                                    Text("Loaded").font(.caption).foregroundStyle(.gray)
+                                }
+                                .frame(maxWidth: .infinity)
+                                VStack(spacing: 4) {
+                                    Text("\(modules.count)").font(.title2.bold()).foregroundStyle(.white)
+                                    Text("Modules").font(.caption).foregroundStyle(.gray)
+                                }
+                                .frame(maxWidth: .infinity)
+                            }
+                            HStack(spacing: 10) {
+                                Button("Run All") {
+                                    for module in modules { statuses[module.name] = "Loaded" }
+                                    manager.addLog("[*] All modules loaded")
+                                }
+                                Button("Reset") { statuses.removeAll() }
+                            }
+                            .foregroundStyle(Color.appAccent(accent))
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .appCard()
+
+                        VStack(alignment: .leading, spacing: Layout.row) {
+                            SectionHeader(title: "Modules", icon: "bolt.shield.fill")
+                            TextField("Search modules", text: $query)
+                                .textFieldStyle(.roundedBorder)
+                            ForEach(filteredModules) { module in
+                                VStack(alignment: .leading, spacing: 12) {
+                                    HStack(spacing: 12) {
+                                        Image(systemName: module.icon)
+                                            .font(.title3)
+                                            .foregroundStyle(Color.appAccent(accent))
+                                            .frame(width: 28)
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(module.name).font(.headline).foregroundStyle(.white)
+                                            Text(module.detail).font(.caption).foregroundStyle(.gray)
+                                        }
+                                        Spacer(minLength: 0)
+                                    }
+                                    HStack(spacing: 10) {
+                                        Text(statuses[module.name] ?? "Idle")
+                                            .font(.caption.monospaced())
+                                            .foregroundStyle((statuses[module.name] ?? "Idle") == "Loaded" ? Color.appAccent(accent) : .gray)
+                                        Spacer(minLength: 0)
+                                        Button("Run") {
+                                            if haptics { UIImpactFeedbackGenerator(style: .medium).impactOccurred() }
+                                            withAnimation { statuses[module.name] = "Loaded" }
+                                            manager.addLog("[*] \(module.name) loaded")
+                                        }
+                                        .font(.subheadline.weight(.semibold))
                                         .foregroundStyle(Color.appAccent(accent))
-                                        .frame(width: 28)
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(module.name)
-                                            .font(.headline)
-                                            .foregroundStyle(.white)
-                                        Text(module.detail)
-                                            .font(.caption)
+                                        Button("Stop") { statuses[module.name] = "Idle" }
+                                            .font(.subheadline)
                                             .foregroundStyle(.gray)
                                     }
-                                    Spacer(minLength: 0)
                                 }
-
-                                HStack(spacing: 10) {
-                                    Text(statuses[module.name] ?? "Idle")
-                                        .font(.caption.monospaced())
-                                        .foregroundStyle((statuses[module.name] ?? "Idle") == "Loaded" ? Color.appAccent(accent) : .gray)
-                                    Spacer(minLength: 0)
-                                    Button {
-                                        if haptics { UIImpactFeedbackGenerator(style: .medium).impactOccurred() }
-                                        withAnimation { statuses[module.name] = "Loaded" }
-                                        manager.addLog("[*] \(module.name) loaded")
-                                    } label: {
-                                        Text("Run")
-                                            .font(.subheadline.weight(.semibold))
-                                            .foregroundStyle(.white)
-                                            .padding(.horizontal, 18)
-                                            .padding(.vertical, 8)
-                                            .background(Color.appAccent(accent))
-                                            .clipShape(Capsule())
-                                    }
-                                    .buttonStyle(.plain)
-                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.vertical, 6)
                             }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .appCard()
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .appCard()
                     }
                     .padding(.horizontal, Layout.page)
                     .padding(.bottom, Layout.bottom)
@@ -1011,8 +1345,15 @@ struct FlagsView: View {
     @AppStorage("flag_csEnforcement") private var csEnforcement = false
     @AppStorage("flag_amfi") private var amfi = false
     @AppStorage("flag_taskForPid") private var taskForPid = false
+    @AppStorage("flag_debug") private var debug = false
+    @AppStorage("flag_verbose") private var verbose = false
+    @AppStorage("flag_hv") private var hv = false
+    @AppStorage("flag_numa") private var numa = false
+    @AppStorage("flag_iokit") private var iokit = false
     @AppStorage("flag_custom") private var customRaw = ""
+    @AppStorage("flag_preset") private var preset = "Default"
     @State private var newFlag = ""
+    @State private var copied = false
 
     private var customFlags: [String] {
         customRaw.split(separator: ",").map(String.init).filter { !$0.isEmpty }
@@ -1024,17 +1365,87 @@ struct FlagsView: View {
         if csEnforcement { result.append("cs_enforcement_disable=1") }
         if amfi { result.append("amfi_get_out_of_my_way=1") }
         if taskForPid { result.append("task_for_pid-allow") }
+        if debug { result.append("debug.allowed=1") }
+        if verbose { result.append("kern.verbose=1") }
+        if hv { result.append("kern.hv_vmm_present=1") }
+        if numa { result.append("vm.numa=1") }
+        if iokit { result.append("iokit.verbose=1") }
         return result
+    }
+
+    private var allFlags: [String] { builtInFlags + customFlags }
+
+    private func applyPreset(_ name: String) {
+        taskAllow = false; csEnforcement = false; amfi = false; taskForPid = false
+        debug = false; verbose = false; hv = false; numa = false; iokit = false
+        customRaw = ""
+        switch name {
+        case "Developer":
+            taskAllow = true; taskForPid = true; debug = true
+        case "Debug":
+            debug = true; verbose = true; iokit = true; hv = true
+        default:
+            break
+        }
+    }
+
+    private func clearAll() {
+        preset = "Default"
+        applyPreset("Default")
     }
 
     var body: some View {
         NavigationStack {
             ZStack {
                 Color.appBackground(theme).ignoresSafeArea()
-
                 ScrollView {
                     VStack(alignment: .leading, spacing: Layout.section) {
                         PageTitle(title: "Flags", subtitle: "Boot arguments")
+
+                        VStack(alignment: .leading, spacing: Layout.row) {
+                            SectionHeader(title: "Overview", icon: "chart.bar.fill")
+                            HStack(spacing: 12) {
+                                VStack(spacing: 4) {
+                                    Text("\(allFlags.count)").font(.title2.bold()).foregroundStyle(.white)
+                                    Text("Active").font(.caption).foregroundStyle(.gray)
+                                }
+                                .frame(maxWidth: .infinity)
+                                VStack(spacing: 4) {
+                                    Text("\(customFlags.count)").font(.title2.bold()).foregroundStyle(.white)
+                                    Text("Custom").font(.caption).foregroundStyle(.gray)
+                                }
+                                .frame(maxWidth: .infinity)
+                            }
+                            HStack(spacing: 10) {
+                                Button("Copy") {
+                                    if haptics { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
+                                    UIPasteboard.general.string = allFlags.joined(separator: " ")
+                                    copied = true
+                                }
+                                Button("Clear All") { clearAll() }
+                            }
+                            .foregroundStyle(Color.appAccent(accent))
+                            if copied {
+                                Text("Copied to clipboard")
+                                    .font(.caption)
+                                    .foregroundStyle(Color.appAccent(accent))
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .appCard()
+
+                        VStack(alignment: .leading, spacing: Layout.row) {
+                            SectionHeader(title: "Presets", icon: "slider.horizontal.3")
+                            Picker("Preset", selection: $preset) {
+                                Text("Default").tag("Default")
+                                Text("Developer").tag("Developer")
+                                Text("Debug").tag("Debug")
+                            }
+                            .tint(Color.appAccent(accent))
+                            .onChange(of: preset) { newValue in applyPreset(newValue) }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .appCard()
 
                         VStack(alignment: .leading, spacing: Layout.row) {
                             SectionHeader(title: "Boot Flags", icon: "flag.fill")
@@ -1042,13 +1453,17 @@ struct FlagsView: View {
                             TweakToggle(title: "Code Signing", isOn: $csEnforcement)
                             TweakToggle(title: "AMFI", isOn: $amfi)
                             TweakToggle(title: "Task For PID", isOn: $taskForPid)
+                            TweakToggle(title: "Debug Allowed", isOn: $debug)
+                            TweakToggle(title: "Kernel Verbose", isOn: $verbose)
+                            TweakToggle(title: "Hypervisor", isOn: $hv)
+                            TweakToggle(title: "NUMA", isOn: $numa)
+                            TweakToggle(title: "IOKit Verbose", isOn: $iokit)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .appCard()
 
                         VStack(alignment: .leading, spacing: Layout.row) {
                             SectionHeader(title: "Custom Flags", icon: "plus.circle.fill")
-
                             HStack(spacing: 10) {
                                 TextField("flag=value", text: $newFlag)
                                     .textFieldStyle(.roundedBorder)
@@ -1067,7 +1482,6 @@ struct FlagsView: View {
                                 }
                                 .buttonStyle(.plain)
                             }
-
                             ForEach(customFlags, id: \.self) { flag in
                                 HStack(spacing: 8) {
                                     Text(flag)
@@ -1083,7 +1497,6 @@ struct FlagsView: View {
                                     .buttonStyle(.plain)
                                 }
                             }
-
                             Button("Generate Set") {
                                 let pool = ["vm.numa", "debug.allowed", "kern.hv_vmm_present=1", "cs.enforcement=0", "amfi.verbose=1", "iokit.verbose=1"]
                                 customRaw = (0..<4).compactMap { _ in pool.randomElement() }.joined(separator: ",")
@@ -1095,12 +1508,10 @@ struct FlagsView: View {
 
                         VStack(alignment: .leading, spacing: Layout.row) {
                             SectionHeader(title: "Active", icon: "checkmark.circle.fill")
-                            if (builtInFlags + customFlags).isEmpty {
-                                Text("No flags enabled")
-                                    .font(.subheadline)
-                                    .foregroundStyle(.gray)
+                            if allFlags.isEmpty {
+                                Text("No flags enabled").font(.subheadline).foregroundStyle(.gray)
                             } else {
-                                ForEach(builtInFlags + customFlags, id: \.self) { flag in
+                                ForEach(allFlags, id: \.self) { flag in
                                     Text(flag)
                                         .font(.system(.subheadline, design: .monospaced))
                                         .foregroundStyle(.white)
