@@ -1,123 +1,190 @@
 # PaleLamp
 
-PaleLamp is an iOS application built with SwiftUI. It brings a system-style control panel into a single app: live logs, adjustable parameters, a browsable file list, module launchers, boot flags, and a large set of appearance and layout options.
+<p align="center">
+  <img src="docs/icon.svg" alt="PaleLamp icon" width="180" />
+</p>
 
-The app is generated with XcodeGen and built for iOS 16.0 and later.
+<p align="center">
+  <strong>PaleLamp</strong> — a SwiftUI control panel for iOS, built with XcodeGen and shipped as an IPA by GitHub Actions.
+</p>
+
+---
+
+## Overview
+
+PaleLamp puts a full system-style toolkit inside one iOS app. It combines live logging, parameter tuning, a random file browser, module launchers, boot-argument editing, and deep appearance customization. Every preference persists between launches with `@AppStorage` / `UserDefaults`.
+
+The app targets **iOS 16.0+**, uses Swift 5, and is generated from `project.yml`.
+
+<details>
+<summary><strong>Table of contents</strong></summary>
+
+- [Features](#features)
+- [Icon and builds](#icon-and-builds)
+- [Quick start](#quick-start)
+- [Building](#building)
+- [Continuous integration](#continuous-integration)
+- [Settings reference](#settings-reference)
+- [Project layout](#project-layout)
+- [Roadmap](#roadmap)
+
+</details>
 
 ## Features
 
-### Home
+<details open>
+<summary><strong>Home</strong> — session, logs and quick actions</summary>
 
-- Startup and activity log with color-coded messages
-- Respring action
-- Quick access to Settings from the header
-- Optional visibility for the log and action panels
+- Live session uptime counter
+- Metrics card: log count, active tab, uptime
+- Quick-action grid jumping to Tweaks, Files, Exploits and Flags
+- Searchable log console with color-coded messages
+- Clear and Copy log actions
+- Respring action with optional haptic feedback
 
-### Tweaks
+</details>
 
-- System sliders: animation speed, UI blur intensity, corner radius
-- System overrides: iOS upgrade/downgrade, Apple Intelligence bypass, 5G toggle, Dynamic Island
+<details>
+<summary><strong>Tweaks</strong> — parameters and presets</summary>
+
+- Presets: Balanced, Pro, Compact, plus Randomize and Reset
+- Nine sliders: animation speed, blur, corner radius, brightness, font scale, haptics, volume step, animation curve, opacity
+- Eleven overrides including upgrade/downgrade, Apple Intelligence bypass, 5G, Dynamic Island, Reduce Motion, Dark Mode Lock, Disable Gestures, Force Rotate, Hide Battery and Show Touches
 - Device profile selectors for iOS version and device model
+- Live preview of the current animation and display values
 
-### File Browser
+</details>
 
-- Generates a random set of files and folders on each refresh
-- Search across file names and paths
-- File details sheet with path, size, type, and modification date
-- One-tap refresh button
+<details>
+<summary><strong>File Browser</strong> — generated, searchable file system</summary>
 
-### Advanced
+- Generates 10–18 random files and folders per refresh
+- Sort by name, size or date; filter by files or folders
+- Full-text search across names and paths
+- Add a random file, refresh, rename and delete entries
+- Detail sheet with path, size, type, modification date and edit controls
 
-- Performance controls: performance mode, battery saver, GPU boost, refresh rate, profile
-- Display and audio: brightness, volume boost, True Tone, Home Bar, spatial audio
-- Connectivity: Wi-Fi and Bluetooth boost
-- System: screen recording and low power mode
+</details>
 
-### Exploits
+<details>
+<summary><strong>Advanced</strong> — modules and profiles</summary>
 
-- A catalogue of modules such as Kernel Patch, Sandbox Escape, PAC Bypass, AMFI Override, Root Bridge, and Flow Bypass
-- Run buttons with status indicators and entries written to the Home log
+- Profiles: Power Saver, Balanced, Performance, plus Reset Advanced
+- Active-module counter
+- Performance controls including CPU limit, screen timeout and cache size
+- Display/audio controls including silent mode and orientation lock
+- Connectivity controls including airplane mode, hotspot and NFC
+- System switches for screen recording, low power mode and flashlight
 
-### Flags
+</details>
 
-- Boot-argument toggles for task allow, code signing, AMFI, and task-for-PID
-- Custom flag entry with add and remove controls
-- Generate Set action for a quick group of arguments
-- Live list of active flags
+<details>
+<summary><strong>Exploits</strong> — module catalogue</summary>
 
-### Settings
+- Eleven modules including Kernel Patch, Sandbox Escape, PAC Bypass, AMFI Override, Root Bridge, Flow Bypass, Kernel R/W, Entitlements Fix, dyld Shared Cache, Task Swap and Seatbelt Profile
+- Search modules by name or description
+- Run, Stop, Run All and Reset controls
+- Loaded/available counters and log integration
 
-Appearance:
+</details>
 
-- Theme: Dark, OLED Black, Graphite, Midnight
-- Accent color: Orange, Blue, Green, Pink, Purple, Red, Yellow
-- Text size: Compact, Standard, Large, Extra Large
-- Title style: Default, Rounded, Monospaced
-- Header size (24 to 40 pt)
-- Header offset (0 to 120 pt) moves the title and all following content down the page
-- Card corner radius, compact cards, haptic feedback
+<details>
+<summary><strong>Flags</strong> — boot arguments</summary>
 
-Visibility:
+- Nine built-in flags and unlimited custom flags
+- Presets: Default, Developer, Debug
+- Copy the active argument string to the clipboard
+- Clear All, Generate Set, add/remove custom flags
+- Live active-flag list with counters
 
-- Show or hide the log and respring panels
-- Show or hide the Tweaks, File Browser, Advanced, Exploits, and Flags tabs
+</details>
 
-Other:
+<details>
+<summary><strong>Settings</strong> — customization</summary>
 
-- Debug mode with extra build information
-- Restore Defaults
-- Device, iOS version, engine, and version information
+- Themes: Dark, OLED Black, Graphite, Midnight
+- Seven accent colors, four text sizes, three title styles
+- Header size (24–40 pt) and header offset (0–120 pt)
+- Card corner radius, compact cards and haptic feedback
+- Visibility switches for Home panels and every tab
+- Debug mode, Restore Defaults and device information
 
-All preferences persist with UserDefaults through @AppStorage.
+</details>
 
-## App icon
+## Icon and builds
 
-The app uses the PaleLamp flame and lamp artwork as its AppIcon asset. The icon is stored as base64 text in Assets/icon.b64 and decoded into Resources/Assets.xcassets/AppIcon.appiconset/icon.png during the build step.
+The app icon is the PaleLamp flame and lamp artwork:
 
-## Project structure
+![PaleLamp icon](docs/icon.svg)
 
-    App/
-  App.swift              App entry point, views, manager, and UI components
-  Respring.swift         Global respring helper
-Resources/
-  Assets.xcassets/
-    AppIcon.appiconset/  App icon asset catalog
-Assets/
-  icon.b64               Base64-encoded app icon
-.github/workflows/
-  main.yml               Build IPA workflow
-project.yml              XcodeGen project definition
+Builds are packaged as `PaleLamp.ipa` and uploaded by the workflow as the `PaleLamp-IPA` artifact on every successful push.
 
-## Building locally
+## Quick start
 
-Requirements: macOS, Xcode, XcodeGen.
+1. Open the app and use the gear button to tune appearance and tab visibility.
+2. Use the Home quick-action grid to jump between tabs.
+3. Pick a Tweaks or Advanced preset, then fine-tune individual controls.
+4. In File Browser, refresh to generate a new file set; tap a row to rename or delete it.
+5. In Exploits, run modules and watch the Home log for entries.
+6. In Flags, choose a preset or add your own arguments, then copy them.
+
+## Building
+
+Requirements: macOS, Xcode, [XcodeGen](https://github.com/yonaskolb/XcodeGen).
 
     brew install xcodegen
-xcodegen generate
-open PaleLamp.xcodeproj
+    xcodegen generate
+    open PaleLamp.xcodeproj
 
 Command-line build:
 
     xcodebuild \
-  -project PaleLamp.xcodeproj \
-  -scheme FakeJailbreak \
-  -configuration Release \
-  -sdk iphoneos \
-  -destination "generic/platform=iOS" \
-  -derivedDataPath build \
-  GENERATE_INFOPLIST_FILE=YES \
-  CODE_SIGNING_ALLOWED=NO
+      -project PaleLamp.xcodeproj \
+      -scheme FakeJailbreak \
+      -configuration Release \
+      -sdk iphoneos \
+      -destination "generic/platform=iOS" \
+      -derivedDataPath build \
+      GENERATE_INFOPLIST_FILE=YES \
+      CODE_SIGNING_ALLOWED=NO
 
 ## Continuous integration
 
-.github/workflows/main.yml runs on every push to main and on manual dispatch. It:
+`.github/workflows/main.yml` runs on push to `main` and on manual dispatch. It checks out the source, selects Xcode, installs XcodeGen, decodes the app icon into the asset catalog, generates the project, builds without code signing, packages `PaleLamp.ipa`, and uploads the `PaleLamp-IPA` artifact.
 
-1. Checks out the repository and selects Xcode
-2. Installs XcodeGen and generates the project
-3. Decodes the app icon into the asset catalog
-4. Builds the app for iOS without code signing
-5. Packages the result as PaleLamp.ipa and uploads it as the PaleLamp-IPA artifact
+## Settings reference
+
+| Group | Keys |
+| --- | --- |
+| Appearance | `settings_theme`, `settings_accent`, `settings_textSize`, `settings_titleDesign`, `settings_headerSize`, `settings_headerOffset`, `settings_cardRadius`, `settings_compactCards`, `settings_haptics` |
+| Visibility | `settings_showLogs`, `settings_showRespring`, `settings_showTweaks`, `settings_showFiles`, `settings_showAdvanced`, `settings_showExploits`, `settings_showFlags` |
+| Tweaks | `tweak_*` |
+| Advanced | `adv_*` |
+| Exploits | in-memory module statuses |
+| Flags | `flag_*` |
+
+## Project layout
+
+    App/
+  App.swift              App entry point, all views, manager and UI components
+  Respring.swift         Global respring helper
+Resources/
+  Assets.xcassets/       AppIcon asset catalog
+Assets/
+  icon.b64               Base64-encoded app icon
+docs/
+  icon.svg               Icon shown in this README
+.github/workflows/
+  main.yml               Build IPA workflow
+project.yml              XcodeGen project definition
+
+## Roadmap
+
+- Export and import of complete preference sets
+- More module and flag presets
+- Additional file operations in the browser
+- Localization and accessibility polish
 
 ## Version
 
-Current version: 0.2.1 (build 1). Bundle identifier: com.VsakTech.PaleLamp.
+Current version: **0.2.1** (build 1). Bundle identifier: `com.VsakTech.PaleLamp`.

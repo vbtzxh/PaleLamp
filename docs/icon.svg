@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="512" height="512" role="img" aria-label="PaleLamp icon">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2b2f45"/>
+      <stop offset="1" stop-color="#05070c"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="42%" r="55%">
+      <stop offset="0" stop-color="#ffd9a0" stop-opacity="0.65"/>
+      <stop offset="1" stop-color="#ffd9a0" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="flame" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff3cf"/>
+      <stop offset="1" stop-color="#ffae42"/>
+    </linearGradient>
+    <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d8dcea"/>
+      <stop offset="1" stop-color="#5c6079"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <circle cx="512" cy="400" r="430" fill="url(#glow)"/>
+  <path d="M512 120 C470 230 350 300 350 430 C350 520 420 565 512 565 C604 565 674 520 674 430 C674 300 554 230 512 120 Z" fill="url(#flame)"/>
+  <path d="M512 310 C488 370 440 400 440 462 C440 510 472 540 512 540 C552 540 584 510 584 462 C584 400 536 370 512 310 Z" fill="#fff6d8"/>
+  <rect x="362" y="575" width="300" height="56" rx="28" fill="url(#metal)"/>
+  <path d="M408 648 H616 L575 900 H449 Z" fill="url(#metal)"/>
+  <rect x="428" y="712" width="168" height="18" fill="#2b2f45"/>
+  <rect x="436" y="762" width="152" height="18" fill="#2b2f45"/>
+  <rect x="444" y="812" width="136" height="18" fill="#2b2f45"/>
+</svg>
