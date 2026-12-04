@@ -1086,7 +1086,7 @@ struct SettingsView: View {
                             HStack {
                                 Text("Border Width")
                                 Spacer(minLength: 8)
-                                Text("(String(format: "%.1f", borderWidth)) pt")
+                                Text("\(String(format: "%.1f", borderWidth)) pt")
                                     .font(.system(.subheadline, design: .monospaced))
                                     .foregroundStyle(.secondary)
                             }
