@@ -187,6 +187,7 @@ project.yml              XcodeGen project definition
 - More module and flag presets
 - Additional file operations in the browser
 - Localization and accessibility polish
+- Per-icon theme presets
 
 ## Version
 
