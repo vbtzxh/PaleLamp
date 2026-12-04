@@ -31,6 +31,9 @@ jobs:
         run: |
           mkdir -p Resources/Assets.xcassets/AppIcon.appiconset
           base64 -D -i Assets/icon.b64 -o Resources/Assets.xcassets/AppIcon.appiconset/icon.png
+          for n in White Sun Blue Purple Red; do
+            base64 -D -i "Assets/icons/$n.b64" -o "Resources/Assets.xcassets/Icon$n.appiconset/icon.png"
+          done
 
       # Generate project
       - name: Generate project
