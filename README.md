@@ -102,10 +102,11 @@ The app targets **iOS 16.0+**, uses Swift 5, and is generated from `project.yml`
 <details>
 <summary><strong>Settings</strong> — customization</summary>
 
-- Themes: Dark, OLED Black, Graphite, Midnight
-- Seven accent colors, four text sizes, three title styles
+- Themes: Dark, OLED Black, Graphite, Midnight, Ocean, Forest, Sunset, Neon, Rose
+- Eleven accent colors, four text sizes, three title styles, four title weights
 - Header size (24–40 pt) and header offset (0–120 pt)
-- Card corner radius, compact cards and haptic feedback
+- Card corner radius, borders with adjustable width, shadows, compact cards and haptic feedback
+- App icon picker: Default, White, Sun, Blue, Purple and Red
 - Visibility switches for Home panels and every tab
 - Debug mode, Restore Defaults and device information
 
@@ -117,7 +118,7 @@ The app icon is the PaleLamp flame and lamp artwork:
 
 ![PaleLamp icon](docs/icon.svg)
 
-Builds are packaged as `PaleLamp.ipa` and uploaded by the workflow as the `PaleLamp-IPA` artifact on every successful push.
+Six icon variants ship with the app. Open Settings → App Icon to switch between Default, White, Sun, Blue, Purple and Red at runtime. Builds are packaged as `PaleLamp.ipa` and uploaded by the workflow as the `PaleLamp-IPA` artifact on every successful push.
 
 ## Quick start
 
@@ -127,6 +128,7 @@ Builds are packaged as `PaleLamp.ipa` and uploaded by the workflow as the `PaleL
 4. In File Browser, refresh to generate a new file set; tap a row to rename or delete it.
 5. In Exploits, run modules and watch the Home log for entries.
 6. In Flags, choose a preset or add your own arguments, then copy them.
+7. In Settings, try a new theme and switch the app icon.
 
 ## Building
 
@@ -169,9 +171,10 @@ Command-line build:
   App.swift              App entry point, all views, manager and UI components
   Respring.swift         Global respring helper
 Resources/
-  Assets.xcassets/       AppIcon asset catalog
+  Assets.xcassets/       AppIcon plus five alternate app icon sets
 Assets/
-  icon.b64               Base64-encoded app icon
+  icon.b64               Base64-encoded default icon
+  icons/                 Base64-encoded alternate icons
 docs/
   icon.svg               Icon shown in this README
 .github/workflows/
