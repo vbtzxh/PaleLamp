@@ -35,6 +35,10 @@ extension Color {
         case "Purple": return .purple
         case "Red": return .red
         case "Yellow": return .yellow
+        case "Mint": return .mint
+        case "Teal": return .teal
+        case "Indigo": return .indigo
+        case "Brown": return .brown
         default: return .orange
         }
     }
@@ -43,6 +47,11 @@ extension Color {
         switch theme {
         case "Graphite": return Color(white: 0.12)
         case "Midnight": return Color(red: 0.05, green: 0.07, blue: 0.13)
+        case "Ocean": return Color(red: 0.03, green: 0.11, blue: 0.18)
+        case "Forest": return Color(red: 0.05, green: 0.12, blue: 0.08)
+        case "Sunset": return Color(red: 0.16, green: 0.07, blue: 0.12)
+        case "Neon": return Color(red: 0.07, green: 0.03, blue: 0.14)
+        case "Rose": return Color(red: 0.15, green: 0.06, blue: 0.10)
         default: return .black
         }
     }
@@ -52,8 +61,22 @@ extension Color {
         case "OLED Black": return Color(white: 0.06)
         case "Graphite": return Color(white: 0.18)
         case "Midnight": return Color(red: 0.10, green: 0.13, blue: 0.22)
+        case "Ocean": return Color(red: 0.08, green: 0.17, blue: 0.25)
+        case "Forest": return Color(red: 0.09, green: 0.19, blue: 0.13)
+        case "Sunset": return Color(red: 0.23, green: 0.12, blue: 0.18)
+        case "Neon": return Color(red: 0.12, green: 0.07, blue: 0.21)
+        case "Rose": return Color(red: 0.23, green: 0.11, blue: 0.16)
         default: return Color(white: 0.1)
         }
+    }
+}
+
+private func titleWeight(for name: String) -> Font.Weight {
+    switch name {
+    case "Regular": return .regular
+    case "Semibold": return .semibold
+    case "Black": return .black
+    default: return .bold
     }
 }
 
@@ -68,14 +91,21 @@ private func typeSize(for name: String) -> DynamicTypeSize {
 
 struct CardStyle: ViewModifier {
     @AppStorage("settings_theme") private var theme = "Dark"
+    @AppStorage("settings_accent") private var accent = "Orange"
     @AppStorage("settings_compactCards") private var compact = false
     @AppStorage("settings_cardRadius") private var radius: Double = 20
+    @AppStorage("settings_cardBorder") private var border = false
+    @AppStorage("settings_borderWidth") private var borderWidth: Double = 1
+    @AppStorage("settings_cardShadow") private var shadow = false
 
     func body(content: Content) -> some View {
         content
             .padding(compact ? 12 : 20)
             .background(Color.appSurface(theme))
             .clipShape(RoundedRectangle(cornerRadius: radius))
+            .overlay(RoundedRectangle(cornerRadius: radius)
+                .stroke(Color.appAccent(accent), lineWidth: border ? borderWidth : 0))
+            .shadow(radius: shadow ? 8 : 0)
     }
 }
 
@@ -103,6 +133,7 @@ struct PageTitle: View {
     @AppStorage("settings_headerSize") private var size: Double = 30
     @AppStorage("settings_headerOffset") private var headerOffset: Double = 20
     @AppStorage("settings_titleDesign") private var design = "Default"
+    @AppStorage("settings_titleWeight") private var weight = "Bold"
     let title: String
     let subtitle: String
 
@@ -117,7 +148,7 @@ struct PageTitle: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
-                .font(.system(size: size, weight: .bold, design: fontDesign))
+                .font(.system(size: size, weight: titleWeight(for: weight), design: fontDesign))
                 .foregroundStyle(.white)
             Text(subtitle)
                 .font(.subheadline)
@@ -293,6 +324,7 @@ struct HomeView: View {
     @AppStorage("settings_showRespring") private var showRespring = true
     @AppStorage("settings_headerSize") private var headerSize: Double = 30
     @AppStorage("settings_headerOffset") private var headerOffset: Double = 20
+    @AppStorage("settings_titleWeight") private var weight = "Bold"
     @State private var showSettings = false
     @State private var logFilter = ""
     @State private var started = Date()
@@ -317,7 +349,7 @@ struct HomeView: View {
                         HStack(alignment: .center, spacing: 12) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("PaleLamp")
-                                    .font(.system(size: headerSize, weight: .bold))
+                                    .font(.system(size: headerSize, weight: titleWeight(for: weight)))
                                     .foregroundStyle(.white)
                                 Text("Control center")
                                     .font(.subheadline)
@@ -630,6 +662,7 @@ struct FileBrowserView: View {
     @AppStorage("settings_accent") private var accent = "Orange"
     @AppStorage("settings_headerSize") private var headerSize: Double = 30
     @AppStorage("settings_headerOffset") private var headerOffset: Double = 20
+    @AppStorage("settings_titleWeight") private var weight = "Bold"
     @State private var files: [FileEntry] = []
     @State private var search = ""
     @State private var sort = "Name"
@@ -659,7 +692,7 @@ struct FileBrowserView: View {
                         HStack(alignment: .center, spacing: 12) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("File Browser")
-                                    .font(.system(size: headerSize, weight: .bold))
+                                    .font(.system(size: headerSize, weight: titleWeight(for: weight)))
                                     .foregroundStyle(.white)
                                 Text("\(files.count) items · \(files.filter { $0.kind == "Folder" }.count) folders")
                                     .font(.subheadline)
@@ -928,6 +961,44 @@ struct SettingsView: View {
     @AppStorage("settings_headerSize") private var headerSize: Double = 30
     @AppStorage("settings_titleDesign") private var titleDesign = "Default"
     @AppStorage("settings_headerOffset") private var headerOffset: Double = 20
+    @AppStorage("settings_titleWeight") private var titleWeightName = "Bold"
+    @AppStorage("settings_cardBorder") private var cardBorder = false
+    @AppStorage("settings_borderWidth") private var borderWidth: Double = 1
+    @AppStorage("settings_cardShadow") private var cardShadow = false
+    @State private var currentIcon = UIApplication.shared.alternateIconName ?? "Default"
+    @State private var iconError: String?
+    @State private var showingIconError = false
+
+    private let iconOptions = ["Default", "White", "Sun", "Blue", "Purple", "Red"]
+
+    private func iconName(for label: String) -> String? {
+        switch label {
+        case "White": return "IconWhite"
+        case "Sun": return "IconSun"
+        case "Blue": return "IconBlue"
+        case "Purple": return "IconPurple"
+        case "Red": return "IconRed"
+        default: return nil
+        }
+    }
+
+    private func changeIcon(to label: String) {
+        guard UIApplication.shared.supportsAlternateIcons else { return }
+        UIApplication.shared.setAlternateIconName(iconName(for: label)) { error in
+            DispatchQueue.main.async {
+                if let error = error {
+                    iconError = error.localizedDescription
+                    showingIconError = true
+                } else {
+                    currentIcon = label
+                }
+            }
+        }
+    }
+
+    private func restoreIcon() {
+        changeIcon(to: "Default")
+    }
 
     var body: some View {
         NavigationStack {
@@ -941,6 +1012,11 @@ struct SettingsView: View {
                             Text("OLED Black").tag("OLED Black")
                             Text("Graphite").tag("Graphite")
                             Text("Midnight").tag("Midnight")
+                            Text("Ocean").tag("Ocean")
+                            Text("Forest").tag("Forest")
+                            Text("Sunset").tag("Sunset")
+                            Text("Neon").tag("Neon")
+                            Text("Rose").tag("Rose")
                         }
                         Picker("Accent Color", selection: $accent) {
                             Text("Orange").tag("Orange")
@@ -950,6 +1026,10 @@ struct SettingsView: View {
                             Text("Purple").tag("Purple")
                             Text("Red").tag("Red")
                             Text("Yellow").tag("Yellow")
+                            Text("Mint").tag("Mint")
+                            Text("Teal").tag("Teal")
+                            Text("Indigo").tag("Indigo")
+                            Text("Brown").tag("Brown")
                         }
                         Picker("Text Size", selection: $textSize) {
                             Text("Compact").tag("Compact")
@@ -995,8 +1075,41 @@ struct SettingsView: View {
                             Slider(value: $headerOffset, in: 0...120, step: 1)
                                 .tint(Color.appAccent(accent))
                         }
+                        Picker("Title Weight", selection: $titleWeightName) {
+                            Text("Regular").tag("Regular")
+                            Text("Bold").tag("Bold")
+                            Text("Semibold").tag("Semibold")
+                            Text("Black").tag("Black")
+                        }
+                        Toggle("Card Borders", isOn: $cardBorder)
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack {
+                                Text("Border Width")
+                                Spacer(minLength: 8)
+                                Text("(String(format: "%.1f", borderWidth)) pt")
+                                    .font(.system(.subheadline, design: .monospaced))
+                                    .foregroundStyle(.secondary)
+                            }
+                            Slider(value: $borderWidth, in: 0...4, step: 0.5)
+                                .tint(Color.appAccent(accent))
+                        }
+                        Toggle("Card Shadows", isOn: $cardShadow)
                         Toggle("Compact Cards", isOn: $compactCards)
                         Toggle("Haptic Feedback", isOn: $haptics)
+                    }
+
+                    Section("App Icon") {
+                        ForEach(iconOptions, id: .self) { name in
+                            Button {
+                                changeIcon(to: name)
+                            } label: {
+                                HStack {
+                                    Image(systemName: currentIcon == name ? "checkmark.circle.fill" : "circle")
+                                        .foregroundStyle(Color.appAccent(accent))
+                                    Text(name).foregroundStyle(.primary)
+                                }
+                            }
+                        }
                     }
 
                     Section("Home Screen") {
@@ -1031,6 +1144,14 @@ struct SettingsView: View {
                 .scrollContentBackground(.hidden)
                 .tint(Color.appAccent(accent))
             }
+            .alert("Icon Change", isPresented: $showingIconError) {
+                Button("OK", role: .cancel) { }
+            } message: {
+                Text(iconError ?? "Unknown error")
+            }
+            .onAppear {
+                currentIcon = UIApplication.shared.alternateIconName ?? "Default"
+            }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -1060,6 +1181,11 @@ struct SettingsView: View {
         headerSize = 30
         titleDesign = "Default"
         headerOffset = 20
+        titleWeightName = "Bold"
+        cardBorder = false
+        borderWidth = 1
+        cardShadow = false
+        restoreIcon()
     }
 }
 
