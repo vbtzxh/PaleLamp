@@ -940,6 +940,42 @@ struct FileRow: View {
     }
 }
 
+// MARK: - App Icon Section
+
+struct AppIconSection: View {
+    @AppStorage("settings_accent") private var accent = "Orange"
+    @State private var currentIcon = UIApplication.shared.alternateIconName ?? "Default"
+    private let options = ["Default", "White", "Sun", "Blue", "Purple", "Red"]
+
+    var body: some View {
+        Section("App Icon") {
+            ForEach(options, id: \.self) { name in
+                iconButton(name)
+            }
+        }
+    }
+
+    private func iconButton(_ name: String) -> some View {
+        Button { changeIcon(to: name) } label: {
+            HStack {
+                Image(systemName: currentIcon == name ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(Color.appAccent(accent))
+                Text(name)
+            }
+        }
+    }
+
+    private func changeIcon(to name: String) {
+        guard UIApplication.shared.supportsAlternateIcons else { return }
+        let value: String? = name == "Default" ? nil : "Icon" + name
+        UIApplication.shared.setAlternateIconName(value) { error in
+            if error == nil {
+                DispatchQueue.main.async { currentIcon = name }
+            }
+        }
+    }
+}
+
 // MARK: - Settings View
 
 struct SettingsView: View {
@@ -965,41 +1001,6 @@ struct SettingsView: View {
     @AppStorage("settings_cardBorder") private var cardBorder = false
     @AppStorage("settings_borderWidth") private var borderWidth: Double = 1
     @AppStorage("settings_cardShadow") private var cardShadow = false
-    @State private var currentIcon = UIApplication.shared.alternateIconName ?? "Default"
-    @State private var iconError: String?
-    @State private var showingIconError = false
-
-    private let iconOptions = ["Default", "White", "Sun", "Blue", "Purple", "Red"]
-
-    private func iconName(for label: String) -> String? {
-        switch label {
-        case "White": return "IconWhite"
-        case "Sun": return "IconSun"
-        case "Blue": return "IconBlue"
-        case "Purple": return "IconPurple"
-        case "Red": return "IconRed"
-        default: return nil
-        }
-    }
-
-    private func changeIcon(to label: String) {
-        guard UIApplication.shared.supportsAlternateIcons else { return }
-        UIApplication.shared.setAlternateIconName(iconName(for: label)) { error in
-            DispatchQueue.main.async {
-                if let error = error {
-                    iconError = error.localizedDescription
-                    showingIconError = true
-                } else {
-                    currentIcon = label
-                }
-            }
-        }
-    }
-
-    private func restoreIcon() {
-        changeIcon(to: "Default")
-    }
-
     var body: some View {
         NavigationStack {
             ZStack {
@@ -1098,19 +1099,7 @@ struct SettingsView: View {
                         Toggle("Haptic Feedback", isOn: $haptics)
                     }
 
-                    Section("App Icon") {
-                        ForEach(iconOptions, id: .self) { name in
-                            Button {
-                                changeIcon(to: name)
-                            } label: {
-                                HStack {
-                                    Image(systemName: currentIcon == name ? "checkmark.circle.fill" : "circle")
-                                        .foregroundStyle(Color.appAccent(accent))
-                                    Text(name).foregroundStyle(.primary)
-                                }
-                            }
-                        }
-                    }
+                    AppIconSection()
 
                     Section("Home Screen") {
                         Toggle("Show Logs", isOn: $showLogs)
@@ -1143,14 +1132,6 @@ struct SettingsView: View {
                 }
                 .scrollContentBackground(.hidden)
                 .tint(Color.appAccent(accent))
-            }
-            .alert("Icon Change", isPresented: $showingIconError) {
-                Button("OK", role: .cancel) { }
-            } message: {
-                Text(iconError ?? "Unknown error")
-            }
-            .onAppear {
-                currentIcon = UIApplication.shared.alternateIconName ?? "Default"
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
@@ -1185,7 +1166,7 @@ struct SettingsView: View {
         cardBorder = false
         borderWidth = 1
         cardShadow = false
-        restoreIcon()
+        UIApplication.shared.setAlternateIconName(nil) { _ in }
     }
 }
 
