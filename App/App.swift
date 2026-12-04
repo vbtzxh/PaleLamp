@@ -6,9 +6,17 @@ import Combine
 @main
 struct PaleLampApp: App {
     @StateObject private var manager = RespringManager()
+    @State private var unlocked = false
+
     var body: some Scene {
         WindowGroup {
-            RootView().environmentObject(manager)
+            Group {
+                if unlocked {
+                    RootView().environmentObject(manager)
+                } else {
+                    GateView(unlocked: $unlocked).environmentObject(manager)
+                }
+            }
         }
     }
 }
@@ -1634,6 +1642,120 @@ struct FlagsView: View {
                 .scrollIndicators(.hidden)
             }
             .navigationBarHidden(true)
+        }
+    }
+}
+
+
+// MARK: - Gate View
+
+private enum AccessSecret {
+    // Characters are stored as scalar values so the plain key never appears in the source.
+    static let key: String = String([73, 76, 111, 118, 101, 80, 97, 108, 101, 76, 97, 109, 112].map { Character(UnicodeScalar($0)!) })
+}
+
+struct GateView: View {
+    @EnvironmentObject var manager: RespringManager
+    @Binding var unlocked: Bool
+    @AppStorage("settings_theme") private var theme = "Dark"
+    @AppStorage("settings_accent") private var accent = "Orange"
+    @State private var showKeyPrompt = false
+    @State private var keyInput = ""
+    @State private var showError = false
+
+    private var infoCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text("Device").foregroundStyle(.gray)
+                Spacer(minLength: 8)
+                Text(UIDevice.current.model).foregroundStyle(.white)
+            }
+            Divider().overlay(Color.gray.opacity(0.3))
+            HStack {
+                Text("iOS Version").foregroundStyle(.gray)
+                Spacer(minLength: 8)
+                Text(UIDevice.current.systemVersion).foregroundStyle(.white)
+            }
+            Divider().overlay(Color.gray.opacity(0.3))
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Supported Versions").foregroundStyle(.gray)
+                Text("iOS 26 – iOS 27.2.1 beta 2")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(Color.appAccent(accent))
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .appCard()
+    }
+
+    var body: some View {
+        ZStack {
+            Color.appBackground(theme).ignoresSafeArea()
+
+            VStack(spacing: 24) {
+                Spacer(minLength: 20)
+
+                ZStack {
+                    Circle()
+                        .fill(Color.appSurface(theme))
+                        .frame(width: 100, height: 100)
+                    Image(systemName: "lock.fill")
+                        .font(.system(size: 38, weight: .semibold))
+                        .foregroundStyle(Color.appAccent(accent))
+                }
+
+                VStack(spacing: 8) {
+                    Text("Unsupported Device")
+                        .font(.system(size: 28, weight: .bold))
+                        .foregroundStyle(.white)
+                    Text("This device or iOS version is not supported by PaleLamp.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                }
+
+                infoCard
+
+                Button { showKeyPrompt = true } label: {
+                    Text("Have a developper key ?")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(.blue)
+                }
+                .buttonStyle(.plain)
+
+                Spacer(minLength: 20)
+
+                Text("\(UIDevice.current.model) · iOS \(UIDevice.current.systemVersion)")
+                    .font(.caption)
+                    .foregroundStyle(.gray)
+                Text("PaleLamp · 0.2.1")
+                    .font(.caption2)
+                    .foregroundStyle(.gray.opacity(0.7))
+            }
+            .padding(.horizontal, Layout.page)
+            .padding(.bottom, 24)
+        }
+        .alert("Developer Access", isPresented: $showKeyPrompt) {
+            SecureField("Key", text: $keyInput)
+                .textInputAutocapitalization(.never)
+            Button("Cancel", role: .cancel) { keyInput = "" }
+            Button("Continue") { submitKey() }
+        } message: {
+            Text("Enter your developer key to continue.")
+        }
+        .alert("Access Denied", isPresented: $showError) {
+            Button("OK", role: .cancel) { }
+        } message: {
+            Text("The key was not accepted. Try again.")
+        }
+    }
+
+    private func submitKey() {
+        if keyInput == AccessSecret.key {
+            unlocked = true
+        } else {
+            keyInput = ""
+            showError = true
         }
     }
 }
