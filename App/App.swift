@@ -175,6 +175,10 @@ final class RespringManager: ObservableObject {
     private var webView: WKWebView?
     private var timeoutWorkItem: DispatchWorkItem?
 
+    deinit {
+        timeoutWorkItem?.cancel()
+    }
+
     init() {
         // Logs initiaux façon Erosion
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.2.1"
@@ -376,6 +380,7 @@ struct HomeView: View {
                                     .clipShape(Circle())
                             }
                             .buttonStyle(.plain)
+                            .accessibilityLabel("Settings")
                         }
                         .padding(.top, headerOffset)
 
@@ -405,6 +410,7 @@ struct HomeView: View {
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .appCard()
+                        .cardEntrance()
 
                         VStack(alignment: .leading, spacing: Layout.row) {
                             SectionHeader(title: "Quick Actions", icon: "square.grid.2x2.fill")
@@ -465,6 +471,7 @@ struct HomeView: View {
                                     .clipShape(Capsule())
                                 }
                                 .buttonStyle(.plain)
+                                .accessibilityLabel("Respring")
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                         }
@@ -473,6 +480,7 @@ struct HomeView: View {
                     .padding(.bottom, Layout.bottom)
                 }
                 .scrollIndicators(.hidden)
+                .scrollDismissesKeyboard(.interactively)
             }
             .navigationBarHidden(true)
             .sheet(isPresented: $showSettings) {
@@ -744,6 +752,12 @@ struct FileBrowserView: View {
 
                         VStack(alignment: .leading, spacing: Layout.row) {
                             SectionHeader(title: "Contents", icon: "folder.fill")
+                            if filtered.isEmpty {
+                                Text("No files match your search.")
+                                    .font(.subheadline)
+                                    .foregroundStyle(.gray)
+                                    .frame(maxWidth: .infinity)
+                            }
                             ForEach(filtered) { file in
                                 Button { selected = file } label: {
                                     HStack(spacing: 12) {
@@ -769,6 +783,7 @@ struct FileBrowserView: View {
                     .padding(.bottom, Layout.bottom)
                 }
                 .scrollIndicators(.hidden)
+                .refreshable { generateFiles() }
             }
             .navigationBarHidden(true)
             .searchable(text: $search, prompt: "Search files")
@@ -953,12 +968,18 @@ struct FileRow: View {
 struct AppIconSection: View {
     @AppStorage("settings_accent") private var accent = "Orange"
     @State private var currentIcon = UIApplication.shared.alternateIconName ?? "Default"
+    @State private var iconError = ""
     private let options = ["Default", "White", "Sun", "Blue", "Purple", "Red"]
 
     var body: some View {
         Section("App Icon") {
             ForEach(options, id: \.self) { name in
                 iconButton(name)
+            }
+            if !iconError.isEmpty {
+                Text(iconError)
+                    .font(.caption)
+                    .foregroundStyle(.red)
             }
         }
     }
@@ -977,8 +998,13 @@ struct AppIconSection: View {
         guard UIApplication.shared.supportsAlternateIcons else { return }
         let value: String? = name == "Default" ? nil : "Icon" + name
         UIApplication.shared.setAlternateIconName(value) { error in
-            if error == nil {
-                DispatchQueue.main.async { currentIcon = name }
+            DispatchQueue.main.async {
+                if let error = error {
+                    iconError = error.localizedDescription
+                } else {
+                    currentIcon = name
+                    iconError = ""
+                }
             }
         }
     }
@@ -1389,6 +1415,7 @@ struct ExploitsView: View {
                             }
                             HStack(spacing: 10) {
                                 Button("Run All") {
+                                    if haptics { UIImpactFeedbackGenerator(style: .medium).impactOccurred() }
                                     for module in modules { statuses[module.name] = "Loaded" }
                                     manager.addLog("[*] All modules loaded")
                                 }
@@ -1403,6 +1430,12 @@ struct ExploitsView: View {
                             SectionHeader(title: "Modules", icon: "bolt.shield.fill")
                             TextField("Search modules", text: $query)
                                 .textFieldStyle(.roundedBorder)
+                            if filteredModules.isEmpty {
+                                Text("No modules match your search.")
+                                    .font(.subheadline)
+                                    .foregroundStyle(.gray)
+                                    .frame(maxWidth: .infinity)
+                            }
                             ForEach(filteredModules) { module in
                                 VStack(alignment: .leading, spacing: 12) {
                                     HStack(spacing: 12) {
@@ -1613,6 +1646,7 @@ struct FlagsView: View {
                                 }
                             }
                             Button("Generate Set") {
+                                if haptics { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
                                 let pool = ["vm.numa", "debug.allowed", "kern.hv_vmm_present=1", "cs.enforcement=0", "amfi.verbose=1", "iokit.verbose=1"]
                                 customRaw = (0..<4).compactMap { _ in pool.randomElement() }.joined(separator: ",")
                             }
@@ -1687,6 +1721,7 @@ struct GateView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .appCard()
+        .cardEntrance()
     }
 
     var body: some View {
@@ -1703,6 +1738,7 @@ struct GateView: View {
                     Image(systemName: "lock.fill")
                         .font(.system(size: 38, weight: .semibold))
                         .foregroundStyle(Color.appAccent(accent))
+                        .accessibilityLabel("Locked")
                 }
 
                 VStack(spacing: 8) {
@@ -1724,6 +1760,7 @@ struct GateView: View {
                             .foregroundStyle(.blue)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("Have a developer key?")
 
                     Button { showWhy = true } label: {
                         Text("Why ?")
@@ -1731,6 +1768,7 @@ struct GateView: View {
                             .foregroundStyle(.blue)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("Why is this device unsupported?")
                 }
 
                 Spacer(minLength: 20)
@@ -1765,6 +1803,7 @@ struct GateView: View {
 
     private func submitKey() {
         if keyInput == AccessSecret.key {
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
             unlocked = true
         } else {
             keyInput = ""
@@ -1841,5 +1880,27 @@ struct WhySheet: View {
             }
         }
         .preferredColorScheme(.dark)
+    }
+}
+
+
+// MARK: - Entrance Animation
+
+struct CardEntrance: ViewModifier {
+    @State private var shown = false
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(shown ? 1 : 0)
+            .offset(y: shown ? 0 : 10)
+            .onAppear {
+                withAnimation(.easeOut(duration: 0.35)) { shown = true }
+            }
+    }
+}
+
+extension View {
+    func cardEntrance() -> some View {
+        modifier(CardEntrance())
     }
 }
