@@ -1662,6 +1662,7 @@ struct GateView: View {
     @State private var showKeyPrompt = false
     @State private var keyInput = ""
     @State private var showError = false
+    @State private var showWhy = false
 
     private var infoCard: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -1716,12 +1717,21 @@ struct GateView: View {
 
                 infoCard
 
-                Button { showKeyPrompt = true } label: {
-                    Text("Have a developper key ?")
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(.blue)
+                HStack(spacing: 20) {
+                    Button { showKeyPrompt = true } label: {
+                        Text("Have a developper key ?")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.blue)
+                    }
+                    .buttonStyle(.plain)
+
+                    Button { showWhy = true } label: {
+                        Text("Why ?")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.blue)
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
 
                 Spacer(minLength: 20)
 
@@ -1748,6 +1758,9 @@ struct GateView: View {
         } message: {
             Text("The key was not accepted. Try again.")
         }
+        .sheet(isPresented: $showWhy) {
+            WhySheet()
+        }
     }
 
     private func submitKey() {
@@ -1757,5 +1770,76 @@ struct GateView: View {
             keyInput = ""
             showError = true
         }
+    }
+}
+
+
+// MARK: - Why Sheet
+
+struct WhySheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @AppStorage("settings_theme") private var theme = "Dark"
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                Color.appBackground(theme).ignoresSafeArea()
+
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 20) {
+                        HStack(spacing: 12) {
+                            Image(systemName: "questionmark.circle.fill")
+                                .font(.title)
+                                .foregroundStyle(.blue)
+                            Text("Why is my device unsupported?")
+                                .font(.system(size: 24, weight: .bold))
+                                .foregroundStyle(.white)
+                        }
+
+                        VStack(alignment: .leading, spacing: 14) {
+                            Text("We are actively working to bring PaleLamp to more devices and more iOS versions.")
+                            Text("Your phone model or iOS version may not match the supported range shown on the previous screen.")
+                            Text("Some modules may not be able to read or write the required memory on your device.")
+                            Text("Developer options may need to be enabled before the app can continue.")
+                        }
+                        .font(.body)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .appCard()
+
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Detected device").font(.caption).foregroundStyle(.gray)
+                            Text("\(UIDevice.current.model) · iOS \(UIDevice.current.systemVersion)")
+                                .font(.system(.subheadline, design: .monospaced))
+                                .foregroundStyle(.white)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .appCard()
+
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("If you think this is an error, contact us!")
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(.white)
+                            Link("Open an issue on GitHub", destination: URL(string: "https://github.com/vbtzxh/PaleLamp/issues")!)
+                                .font(.subheadline)
+                                .foregroundStyle(.blue)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .appCard()
+                    }
+                    .padding(.horizontal, Layout.page)
+                    .padding(.bottom, 32)
+                }
+                .scrollIndicators(.hidden)
+            }
+            .navigationTitle("Why?")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+        .preferredColorScheme(.dark)
     }
 }
